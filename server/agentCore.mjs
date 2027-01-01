@@ -556,11 +556,14 @@ async function runGeminiInteractionsLoop(apiKey, modelName, message, ctx, collec
     ? `Recent context:\n${recentHistory}\n\nCurrent request: ${message}`
     : message;
 
+  const generationConfig = { thinking_level: 'minimal', max_output_tokens: 700 };
+
   let interaction = await ai.interactions.create({
     model,
     system_instruction: systemInstruction,
     input: firstInput,
     tools,
+    generation_config: generationConfig,
   });
 
   for (let round = 0; round < 4; round++) {
@@ -583,6 +586,7 @@ async function runGeminiInteractionsLoop(apiKey, modelName, message, ctx, collec
       previous_interaction_id: interaction.id,
       system_instruction: systemInstruction,
       tools,
+      generation_config: generationConfig,
       input: toolResults,
     });
   }
@@ -773,7 +777,7 @@ export async function handleAgentChat(payload) {
     providers,
     executeProvider: async (name, cfg) => {
       if (name === 'scnet') {
-        const res = await runScnetOpenAiLoop(cfg.apiKey, cfg.model, preScan.cleanedMessage, ctx, collector);
+        const res = await runScnetOpenAiLoop(cfg.apiKey, cfg.baseUrl, cfg.model, preScan.cleanedMessage, ctx, collector);
         return { text: res.text, model: res.model, engineUsed: 'SCNET_OPENAI_LIVE' };
       }
       if (name === 'gemini') {

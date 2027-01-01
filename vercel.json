@@ -4,7 +4,8 @@
   "outputDirectory": "dist",
   "functions": {
     "api/**/*.js": {
-      "includeFiles": "server/*.mjs"
+      "includeFiles": "server/*.mjs",
+      "maxDuration": 30
     }
   }
 }

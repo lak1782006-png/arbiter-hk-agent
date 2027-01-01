@@ -9,7 +9,7 @@ export const HARNESS_META = {
   version: '2.0.0',
   protocol: 'MCP-2025-11 / JSON-RPC 2.0',
   maxToolRounds: 4,
-  providerTimeoutMs: 12000,
+  providerTimeoutMs: 25000,
   failoverOrder: ['scnet', 'gemini', 'openai', 'local'],
 };
 
