@@ -1,0 +1,106 @@
+/* CHUNG.CSS - Thứ cả 3 kiểu cùng có. Mọi kích thước tính theo --u: 1 u = 1/100 bề ngang màn hình 16:9. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --u: min(1vw, 1.7778vh); }
+html, body { height: 100%; overflow: hidden; background: var(--nen0, #cfd5d8); }
+body { font-variant-numeric: tabular-nums; user-select: none; -webkit-font-smoothing: antialiased; }
+canvas#canh { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#goc, .vo-lop, .nen-chu, .xep-san { position: fixed; inset: 0; }
+.xep-san { opacity: .01; pointer-events: none; }      /* vẽ thử lúc đang tải, xem main.tsx. Ghim và nhãn vốn đang ẩn, phải cho hiện thì trình duyệt mới vẽ thử */
+.xep-san :is(.ghim, .nhan) { opacity: 1; transform: translate(40.3vw, 40.6vh); } .xep-san .ghim { transform: translate(40.3px, 40.6px) scale(1.7); }
+.lop { position: absolute; inset: 0; color: var(--muc); font-family: var(--phong), "Segoe UI", sans-serif; line-height: 1.3; }
+.o { position: absolute; will-change: transform; transform-origin: 0 0; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: calc(var(--u)*.16) solid var(--muc); outline-offset: calc(var(--u)*.3); }
+
+/* Nhãn gắn vào khung, chỗ đứng do cảnh 3D tính */
+.nhan { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; opacity: 0; }
+.nhan.emg em { display: block; font-style: normal; }
+.nhan.do[data-nhan="do105"] { --co: .84; letter-spacing: -.035em; }      /* số có 3 chữ: nhỏ lại cho khỏi chạm chốt và vạch */
+
+/* Câu kết luận: từng từ trồi lên từ sau mép che */
+.kq .dong { display: block; text-wrap: balance; }
+.kq .tu { display: inline-block; overflow: hidden; vertical-align: top; padding: .16em .06em .2em 0; margin: -.16em -.06em -.2em 0; }
+.kq i { display: inline-block; font-style: normal; }
+/* "Chưa rõ" là một kết quả bình thường: chữ rỗng ruột, chưa tô. Không dùng màu báo động */
+[data-la="chuaro"] .kq { color: transparent; -webkit-text-stroke: calc(var(--u)*.13) var(--muc); }
+.ly { text-wrap: pretty; } .ly span { display: inline-block; }      /* mỗi câu là một khối: hết chỗ thì xuống dòng giữa hai câu, không ngắt giữa câu */
+.la-chu, [data-la="la"] .kq, [data-la="ngoai"] .kq { color: var(--bao); }   /* ngoai: kết luận không lấy từ bảng 4 ô (bị lạnh, vượt vùng thoải mái), nên bảng không tô màu báo */
+.nguon.mo_phong { color: var(--bao); }
+
+.hoi .tl { white-space: nowrap; }
+.hoi i { font-style: normal; }
+.hoi.co .dung { color: var(--bao); }
+/* will-change: khi ghim phóng to thì dùng lại hình đã vẽ. Nếu vẽ lại, lần đầu trình duyệt khựng hơn 100 ms, đúng lúc máy thấy dấu hiệu lạ */
+.ghim { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .25s; z-index: 5; will-change: transform; }
+
+/* Màn nào không dùng khối nào thì cất khối đó đi */
+[data-man="baseline"] :is(.hoi, .bang), [data-man="setup"] :is(.hoi, .bang, .so) { visibility: hidden; opacity: 0; }
+.hoi, .bang, .so { transition: opacity .3s; }
+.hocmay { white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ===== REPLAY: trục thời gian. Các dải số liệu do cảnh 3D vẽ, ở đây chỉ là mốc và chữ ===== */
+[data-man="replay"] .so { visibility: hidden; opacity: 0; }
+.truc { position: absolute; cursor: ew-resize; touch-action: none; border-bottom: 1px solid var(--ke); animation: truc-vao .5s .35s backwards; }
+@keyframes truc-vao { from { opacity: 0; } }
+.truc .giay { position: absolute; top: 100%; translate: -50% 0; margin-top: calc(var(--u)*.3); font-size: calc(var(--u)*1.02); color: var(--mo); }
+.truc .cua-so { position: absolute; top: calc(var(--u)*-.6); bottom: 0; background: color-mix(in srgb, var(--bao) 15%, transparent); }
+.truc .cua-so span { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; font-size: calc(var(--u)*1); color: var(--mo); white-space: nowrap; padding-bottom: calc(var(--u)*.12); }
+.truc .moc { position: absolute; top: calc(var(--u)*-.6); bottom: 0; border-left: calc(var(--u)*.18) solid var(--bao); }
+.truc .moc span { position: absolute; bottom: 100%; left: 0; font-size: calc(var(--u)*1.25); font-weight: 600; color: var(--bao); white-space: nowrap; line-height: 1.15; }
+/* Chữ nằm cạnh hàng của chính nó: khung nặng ở hàng dòng điện, cơ gồng ở hàng EMG */
+.truc .moc.truoc span { left: auto; right: 0; padding-right: calc(var(--u)*.4); }
+.truc .moc.sau span { padding: 0 calc(var(--u)*.3); margin-left: calc(var(--u)*.15); background: color-mix(in srgb, var(--giay) 80%, transparent); z-index: 2; }
+.truc .moc.nang.sau span { bottom: auto; top: calc(var(--u)*.25); }
+.truc .moc.chot span { padding-left: calc(var(--u)*.35); }
+.truc .moc.chot.phai span { left: auto; right: 0; bottom: calc(100% + var(--u)*1.35); padding: 0; }
+.truc .moc.chot { border-color: var(--muc); } .truc .moc.chot span { color: var(--muc); }
+.truc .dau-doc { position: absolute; top: calc(var(--u)*-.6); bottom: calc(var(--u)*-.4); width: 0; border-left: calc(var(--u)*.14) solid var(--muc); }
+.truc .dau-doc b { position: absolute; top: 100%; left: 0; translate: -50% 0; background: var(--muc); color: var(--giay); font-size: calc(var(--u)*1.15); font-weight: 600; padding: calc(var(--u)*.12) calc(var(--u)*.55); white-space: nowrap; }
+.ten-hang { position: absolute; font-size: calc(var(--u)*1.12); color: var(--mo); animation: truc-vao .5s .35s backwards; }
+.buoc { list-style: none; display: grid; gap: calc(var(--u)*.62); }
+.buoc li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; padding-left: calc(var(--u)*1.7); position: relative; opacity: .34; transition: opacity .25s; }
+.buoc li.qua { opacity: 1; }
+.buoc li::before { content: ""; position: absolute; left: 0; top: .36em; width: calc(var(--u)*.75); height: calc(var(--u)*.75); border-radius: 50%; border: calc(var(--u)*.13) solid currentColor; }
+.buoc li.qua::before { background: currentColor; } .buoc li.la::before { border-color: var(--bao); } .buoc li.la.qua::before { background: var(--bao); }
+.buoc b { font-weight: 600; } .buoc em { font-style: normal; font-weight: 400; } .buoc span { color: var(--mo); font-size: .82em; }
+.dk { display: flex; align-items: center; flex-wrap: wrap; } .dk small { color: var(--mo); font-size: .92em; } .loi-file { color: var(--bao); font-weight: 600; }
+.dk select { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 1px solid currentColor; padding: 0 .2em .1em 0; } .dk select option { color: #14171a; background: #fff; }
+.dk .chay, .dk.giu button, .noi .chinh { background: var(--muc); color: var(--giay); padding: .42em 1em; font-weight: 600; } .dk .chay { min-width: 6.4em; text-align: center; }
+.dk .nut-giu { touch-action: none; } .dk .nut-giu.dang { background: var(--bao); } .dk.giu button:last-of-type { background: none; color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: .25em; } .dk.giu small { max-width: 17.5em; line-height: 1.25; } .dk.giu button { touch-action: none; }
+
+/* ===== BASELINE ===== */
+.lo-mau { display: flex; align-items: center; gap: calc(var(--u)*1.15); font-size: calc(var(--u)*1.15); }
+.lo-mau > span { display: grid; justify-items: center; gap: calc(var(--u)*.35); color: var(--mo); } .lo-mau i { font-style: normal; }
+.lo-mau s { width: calc(var(--u)*1.9); height: calc(var(--u)*1.9); border-radius: 50%; border: calc(var(--u)*.14) solid currentColor; position: relative; transition: background .3s, scale .45s cubic-bezier(.3, 1.6, .5, 1); }
+.lo-mau .co { color: var(--muc); } .lo-mau .co s { background: currentColor; } .lo-mau .hong { color: var(--bao); }
+.lo-mau .dang s { animation: dang-ghi 1s infinite alternate ease-in-out; } @keyframes dang-ghi { to { scale: 1.18; } }
+.lo-mau small { font-size: 1em; margin-left: calc(var(--u)*.4); color: var(--muc); white-space: nowrap; }
+.so-mau { display: grid; } .so-mau div { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5em; } .so-mau dd { font-weight: 600; white-space: nowrap; } .so-mau dt { color: var(--mo); }
+
+/* ===== SETUP ===== */
+.noi .chinh { font-size: calc(var(--u)*1.55); margin-right: calc(var(--u)*1.2); } .noi small { display: block; margin-top: .6em; color: var(--bao); }
+.huong-dan { margin-top: calc(var(--u)*1.4); padding-left: 1.3em; display: grid; gap: calc(var(--u)*.5); } .huong-dan li::marker { font-weight: 600; }
+.cam-bien .cb { display: grid; grid-template-columns: 1.35fr .6fr 1.05fr; align-items: center; min-height: calc(var(--u)*2.75); border-top: 1px solid var(--ke); }
+.cam-bien dt { font-weight: 600; } .cam-bien small { display: block; font-weight: 400; color: var(--mo); font-size: .8em; } .cam-bien dd { font-weight: 600; font-size: 1.15em; } .cam-bien span { text-align: right; color: var(--mo); }
+.cam-bien .nhiet span { white-space: nowrap; } .cam-bien .tot span { color: var(--muc); font-weight: 600; } .cam-bien .hong span { color: var(--bao); font-weight: 600; } .cam-bien span button { text-align: right; text-decoration: underline; text-underline-offset: .2em; }
+.chinh-goc { display: grid; gap: calc(var(--u)*1.05); } .chinh-goc small { display: block; color: var(--mo); font-weight: 400; font-size: .84em; } .chinh-goc .canh-bao { color: var(--bao); font-weight: 600; }
+.hai-nut { display: flex; gap: calc(var(--u)*1.4); } .hai-nut button { font-weight: 600; flex: 1; border: 1px solid currentColor; padding: .4em .8em; }
+.truot b { float: right; }
+/* Thanh trượt: rãnh và con chạy vẽ theo vật liệu của từng kiểu. --p từ 0 đến 1 là chỗ con chạy đang đứng */
+.truot input { appearance: none; background: none; width: 100%; height: calc(var(--u)*1.7); margin: .2em 0 .1em; display: block; cursor: pointer; --con: calc(var(--u)*1.35); --toi: calc(var(--con)/2 + (100% - var(--con))*var(--p, 0)); }
+.truot input::-webkit-slider-runnable-track { height: calc(var(--u)*.22); background: linear-gradient(90deg, var(--muc) var(--toi), var(--ranh, var(--ke)) var(--toi)); }
+.truot input::-webkit-slider-thumb { appearance: none; width: var(--con); height: var(--con); margin-top: calc(var(--u)*.11 - var(--con)/2); border-radius: 50%; background: var(--muc); }
+.chinh-goc .hang > span { white-space: nowrap; } .chinh-goc .hang { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; } .chinh-goc .hang div { display: flex; gap: calc(var(--u)*.95); white-space: nowrap; }
+.chinh-goc .hang button { color: var(--mo); border-bottom: calc(var(--u)*.13) solid transparent; } .chinh-goc .hang button[aria-current="true"] { color: var(--muc); font-weight: 600; border-color: currentColor; }
+.nhan.cho { font-weight: 500; font-size: calc(var(--u)*1.2); } .nhan.cho s { position: absolute; left: 50%; top: 50%; width: calc(var(--u)*.7); height: calc(var(--u)*.7); translate: -50% -50%; border-radius: 50%; border: calc(var(--u)*.14) solid var(--muc); } .nhan.cho { --lx: 3.2; --ly: 1.2; } .nhan.cho em { font-style: normal; position: absolute; right: calc(var(--u)*var(--lx)); top: calc(var(--u)*(-1.2 - var(--ly))); } .nhan.cho::after { content: ""; position: absolute; right: calc(var(--u)*.3); bottom: calc(var(--u)*.3); width: calc(var(--u)*(var(--lx) - .1)); height: calc(var(--u)*var(--ly)); background: linear-gradient(to top right, #0000 calc(50% - .5px), var(--muc) calc(50% - .5px), var(--muc) calc(50% + .5px), #0000 calc(50% + .5px)); } .nhan.cho.s_dung s, .nhan.cho.s_dung::after { display: none; } .nhan.cho.s_dung em { right: auto; left: calc(var(--u)*.7); top: calc(var(--u)*-.5); }
+.nhan.cho.s_xi em { right: auto; left: calc(var(--u)*3.2); } .nhan.cho.s_xi::after { right: auto; left: calc(var(--u)*.3); scale: -1 1; } [data-man]:not([data-man="setup"]) .nhan.cho { visibility: hidden; }
+/* EMG dán ở cẳng tay: chữ nằm bên dưới, để không đè nhãn cảm biến góc */
+.lop[data-kieu] .nhan.cho.duoi { --lx: 3.4; --ly: 2.9; } .nhan.cho.duoi em { top: calc(var(--u)*(var(--ly) - .5)); } .nhan.cho.duoi::after { bottom: auto; top: calc(var(--u)*.3); scale: 1 -1; }
+
+/* Nút đang chọn trong hàng điều khiển */
+.lop[data-kieu] .dk button[aria-current="true"][aria-current][aria-current] { color: var(--muc); border-color: currentColor; }
+.mach-bao { margin-top: calc(var(--u)*1.2); padding-top: calc(var(--u)*.7); border-top: 1px solid var(--ke); color: var(--mo); font-size: .88em; } .mach-bao span { display: block; color: var(--muc); font-family: "Cascadia Mono", Consolas, monospace; font-size: .92em; }
+.mach-bao b { color: var(--muc); font-weight: 600; }

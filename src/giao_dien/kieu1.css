@@ -1,0 +1,98 @@
+/* KIỂU 1 - BÀN CHỤP: khung như vật thật trong phòng chụp. Rất ít chữ. Hai câu hỏi chính là hai cạnh của bảng 4 ô. */
+.lop[data-kieu="1"] {
+  --muc: #14171a; --mo: #434a4e; --bao: #d9340e; --ke: #14171a2e; --phong: "Be Vietnam Pro";
+  & .o { --l: calc(var(--u)*5); }
+  & .man { left: var(--l); top: calc(var(--u)*3); display: flex; gap: calc(var(--u)*2.1); font-size: calc(var(--u)*1.3); }
+  & .man button { color: var(--mo); display: flex; align-items: center; gap: calc(var(--u)*.55); }
+  & .man button:hover, & .kieu button:hover { color: var(--muc); }
+  & .man button[aria-current="true"] { color: var(--muc); font-weight: 600; }
+  /* lỗ trên đĩa chặn góc: màn đang mở thì lỗ có cắm ghim */
+  & .man s { width: calc(var(--u)*.92); height: calc(var(--u)*.92); border-radius: 50%; background: #a4acb0; box-shadow: inset 0 calc(var(--u)*.12) calc(var(--u)*.16) #0005, 0 1px 0 #fff9; }
+  & .man button[aria-current="true"] s { background: radial-gradient(circle at 36% 30%, #fff, #a9b0b4 45%, #6f777b 100%); box-shadow: 0 calc(var(--u)*.16) calc(var(--u)*.3) #0006; }
+  & .kieu { right: calc(var(--u)*5); top: calc(var(--u)*3); display: flex; gap: calc(var(--u)*1.7); font-size: calc(var(--u)*1.1); }
+  & .kieu button { color: var(--mo); padding-bottom: calc(var(--u)*.3); border-bottom: calc(var(--u)*.12) solid transparent; }
+  & .kieu b { font-weight: 500; }
+  & .kieu button[aria-current="true"] { color: var(--muc); border-color: currentColor; }
+  & .nguon { left: var(--l); top: calc(var(--u)*6); font-size: calc(var(--u)*1.3); font-weight: 600; }
+
+  & .loi { left: var(--l); top: calc(var(--u)*10.6); width: calc(var(--u)*41); }
+  & .kq { font-size: calc(var(--u)*6.7); font-weight: 600; letter-spacing: -.035em; line-height: 1.02; margin-left: -.05em; }
+  & .ly { font-size: calc(var(--u)*1.68); line-height: 1.4; margin-top: calc(var(--u)*1.6); width: calc(var(--u)*37); }
+  &[data-man="live"] .loi.nhieu .ly { font-size: calc(var(--u)*1.42); width: calc(var(--u)*41); }      /* câu lớn 2 dòng mà lời báo lại dài: thu chữ nhỏ lại, khỏi chạm câu hỏi bên dưới */
+  & .kq i { animation: k1-len .72s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--i)*65ms); }
+  & .ly { animation: k1-mo .6s .16s cubic-bezier(.16, 1, .3, 1) backwards; }
+
+  /* Bảng 4 ô: câu hỏi 1 là cạnh trái, câu hỏi 2 là cạnh trên */
+  & .hoi { font-size: calc(var(--u)*1.62); line-height: 1.24; }
+  & .hoi .q { position: absolute; color: var(--muc); }
+  & .hoi.nang { left: var(--l); bottom: calc(var(--u)*6.2); width: calc(var(--u)*18); height: calc(var(--u)*12.6); }
+  & .hoi.nang .q { left: 0; top: calc(var(--u)*.75); width: calc(var(--u)*10.4); }
+  & .hoi.nang .tl { position: absolute; right: calc(var(--u)*1.1); top: 0; bottom: 0; display: grid; grid-template-rows: 1fr 1fr; text-align: right; align-items: center; }
+  & .hoi.gong { left: calc(var(--u)*23); bottom: calc(var(--u)*19); width: calc(var(--u)*29); height: calc(var(--u)*4.9); }
+  & .hoi.gong .q { left: 0; top: 0; }
+  & .hoi.gong .tl { position: absolute; left: 0; right: 0; bottom: calc(var(--u)*.1); display: grid; grid-template-columns: 1fr 1fr; }
+  & .hoi i { color: #667074; transition: color .25s; }
+  & .hoi i.dung { color: var(--muc); font-weight: 600; font-size: calc(var(--u)*2.1); line-height: 1; }
+  & .hoi.co i.dung { color: var(--bao); }
+  & .bang { left: calc(var(--u)*23); bottom: calc(var(--u)*6.2); width: calc(var(--u)*29); height: calc(var(--u)*12.6); display: grid; grid-template: 1fr 1fr / 1fr 1fr; }
+  & .bang p { border-top: calc(var(--u)*.09) solid var(--ke); padding: calc(var(--u)*.75) calc(var(--u)*1) 0 0; font-size: calc(var(--u)*1.58); line-height: 1.2; color: var(--mo); transition: color .3s; }
+  & .bang p:nth-child(odd) { margin-right: calc(var(--u)*1); padding-right: 0; }
+  & .bang.toi p.day { color: var(--muc); font-weight: 600; border-color: var(--muc); }
+  &[data-la="la"] .bang.toi p.day { color: var(--bao); border-color: var(--bao); }
+  & .ghim { width: calc(var(--u)*1.35); height: calc(var(--u)*1.35); border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fff, #b5bcc0 42%, #6a7276 100%); box-shadow: 0 calc(var(--u)*.3) calc(var(--u)*.55) #0007; }
+  & .ghim::after { content: ""; position: absolute; inset: calc(var(--u)*-.55); border-radius: 50%; background: conic-gradient(var(--bao) calc(var(--day, 0)*360deg), #0000 0); mask: radial-gradient(closest-side, #0000 82%, #000 84%); }
+
+  & .so { right: calc(var(--u)*5); bottom: calc(var(--u)*6.2); text-align: right; font-size: calc(var(--u)*1.25); }
+  & .so dt { color: var(--mo); } & .so dd { font-size: calc(var(--u)*3); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
+  & .so div + div { margin-top: calc(var(--u)*1.1); }
+  /* Live: hai số nằm trên cùng, vì khi kẹt thì nét đỏ vọt vào góc phải bên dưới */
+  &[data-man="live"] .so { bottom: auto; top: calc(var(--u)*6.7); display: flex; gap: calc(var(--u)*2.4); } &[data-man="live"] .so div + div { margin-top: 0; min-width: calc(var(--u)*9.5); }      /* bề rộng cố định: số đổi mà chữ bên cạnh không rung */
+  & .dk.chon { left: var(--l); bottom: calc(var(--u)*2.2); display: flex; gap: calc(var(--u)*1.7); font-size: calc(var(--u)*1.14); }
+  & .dk.chon button { color: var(--mo); padding-bottom: calc(var(--u)*.2); border-bottom: calc(var(--u)*.12) solid transparent; } & .dk.chon button:hover { color: var(--muc); }
+  & .dk.chon button[aria-current="true"] { color: var(--muc); border-color: currentColor; }
+  & .hocmay { right: calc(var(--u)*5); bottom: calc(var(--u)*2.4); font-size: calc(var(--u)*1.05); color: var(--mo); } & .hocmay b { font-weight: 500; }
+
+  & .nhan.do { font-size: calc(var(--u)*1.12*var(--tl, 1)*var(--co, 1)); font-weight: 500; }
+  & .nhan.am { font-size: calc(var(--u)*.86); color: var(--mo); } & .nhan.xi, & .nhan.goc { display: none; }
+  & .nhan.emg { font-size: calc(var(--u)*1.02); line-height: 1.25; color: var(--mo); text-align: right; } & .nhan.emg b { font-size: 1.5em; color: var(--muc); font-weight: 600; }
+}
+@keyframes k1-len { from { transform: translateY(112%) rotate(5deg); } }
+@keyframes k1-mo { from { opacity: 0; transform: translateY(calc(var(--u)*.9)); } }
+
+/* --- Kiểu 1, màn Replay --- */
+.lop[data-kieu="1"] { --giay: #d9dee1;
+  & .dk { font-size: calc(var(--u)*1.14); }
+  & .dk.giu { left: var(--l); bottom: calc(var(--u)*1.7); gap: calc(var(--u)*1); font-size: calc(var(--u)*1.25); }
+  & .dk.xem { left: var(--l); bottom: calc(var(--u)*1.8); gap: calc(var(--u)*1.7); }
+  & .dk.xem button:not(.chay), & .dk.mau button:not(.chay) { color: var(--mo); padding-bottom: calc(var(--u)*.2); border-bottom: calc(var(--u)*.12) solid transparent; } & .dk:not(.giu) button:not(.chay):hover { color: var(--muc); } & .dk.xem button[aria-current="true"] { color: var(--muc); border-color: currentColor; }
+  & .ten-hang { left: calc(var(--u)*5); }
+  & .buoc { left: var(--l); top: calc(var(--u)*20.4); width: calc(var(--u)*31); font-size: calc(var(--u)*1.32); }
+  & .buoc .luat { margin-top: calc(var(--u)*.2); padding-left: 0; } & .buoc .luat::before { display: none; } & .buoc .luat span { width: 100%; }
+}
+.lop[data-kieu="1"][data-man="replay"] {
+  & .loi { top: calc(var(--u)*9.6); width: calc(var(--u)*32); } & .kq { font-size: calc(var(--u)*3.8); } & .ly { font-size: calc(var(--u)*1.3); width: calc(var(--u)*30); margin-top: calc(var(--u)*1); }
+  & .hoi { font-size: calc(var(--u)*1.26); line-height: 1.3; } & .hoi i.dung { font-size: calc(var(--u)*1.6); }
+  & .hoi.nang { left: calc(var(--u)*39); width: calc(var(--u)*13); bottom: auto; top: calc(var(--u)*14.6); height: calc(var(--u)*10.6); } & .hoi.nang .q { width: calc(var(--u)*7.4); }
+  & .hoi.gong { left: calc(var(--u)*52.6); width: calc(var(--u)*19.6); height: calc(var(--u)*4.4); bottom: auto; top: calc(var(--u)*10.2); }
+  & .bang { left: calc(var(--u)*52.6); width: calc(var(--u)*19.6); bottom: auto; top: calc(var(--u)*14.6); height: calc(var(--u)*10.6); } & .bang p { font-size: calc(var(--u)*1.24); }
+}
+.lop[data-kieu="1"][data-man="baseline"] {
+  & .loi { width: calc(var(--u)*36); } & .kq { font-size: calc(var(--u)*5); } & .ly { font-size: calc(var(--u)*1.5); width: calc(var(--u)*36); margin-top: calc(var(--u)*1.2); }
+  & .lo-mau { left: var(--l); top: calc(var(--u)*30.6); }
+  & .so-mau { left: var(--l); top: calc(var(--u)*37.4); width: calc(var(--u)*31); font-size: calc(var(--u)*1.38); } & .so-mau div { border-top: 1px solid var(--ke); padding: calc(var(--u)*.62) 0; } & .so-mau dd { font-size: 1.25em; }
+  & .dk.mau { left: var(--l); bottom: calc(var(--u)*1.8); gap: calc(var(--u)*1.7); }
+}
+/* lỗ có ghim, như đĩa chặn góc */
+.lop[data-kieu="1"] .lo-mau s { border: 0; background: #a4acb0; box-shadow: inset 0 calc(var(--u)*.2) calc(var(--u)*.3) #0005, 0 1px 0 #fff9; } .lop[data-kieu="1"] .lo-mau .co s { background: radial-gradient(circle at 36% 28%, #fff, #b5bcc0 42%, #6a7276 100%); box-shadow: 0 calc(var(--u)*.25) calc(var(--u)*.45) #0006; }
+.lop[data-kieu="1"][data-man="setup"] {
+  & .loi { top: calc(var(--u)*9.6); width: calc(var(--u)*29); } & .kq { font-size: calc(var(--u)*4.4); } & .ly { font-size: calc(var(--u)*1.32); width: calc(var(--u)*27); margin-top: calc(var(--u)*.9); }
+  & .kq.dai { font-size: calc(var(--u)*3.7); }
+  & .loi.nhieu ~ .noi { top: calc(var(--u)*26); }      /* lời báo dài thì phần nút lùi xuống */
+  & .noi { left: var(--l); top: calc(var(--u)*21.4); width: calc(var(--u)*27); font-size: calc(var(--u)*1.2); }
+  & .cam-bien { left: calc(var(--u)*36.5); top: calc(var(--u)*10); width: calc(var(--u)*28); font-size: calc(var(--u)*1.2); }
+  & .chinh-goc { left: calc(var(--u)*36.5); top: calc(var(--u)*29); width: calc(var(--u)*28); font-size: calc(var(--u)*1.2); }
+  & .nhan.s_as { --lx: 4.4; }
+  @media (max-aspect-ratio: 3/2) { & .nhan.s_as { --lx: 2.6; } }      /* máy chiếu 4:3: khung nằm sát bảng hơn */
+}
+/* thanh trượt: rãnh khoét vào nhựa, con chạy là viên bi thép */
+.lop[data-kieu="1"] .truot input { --ranh: #98a1a6; } .lop[data-kieu="1"] .truot input::-webkit-slider-runnable-track { border-radius: calc(var(--u)*.2); box-shadow: inset 0 calc(var(--u)*.05) calc(var(--u)*.08) #0006, 0 1px 0 #fff9; } .lop[data-kieu="1"] .truot input::-webkit-slider-thumb { background: radial-gradient(circle at 36% 28%, #fff, #b5bcc0 42%, #6a7276 100%); box-shadow: 0 calc(var(--u)*.22) calc(var(--u)*.4) #0007; }

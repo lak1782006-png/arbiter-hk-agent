@@ -1,0 +1,344 @@
+{
+ "nguon": "KhungTay_v2/CADv2/Standard_STEP/ASM_Exoskeleton_Total_v2.step",
+ "chotA": [
+  48,
+  252
+ ],
+ "chotB0": [
+  26,
+  -50
+ ],
+ "chi_tiet": [
+  {
+   "ten": "Thanh bắp tay",
+   "khoi": "tren",
+   "vl": "nhua",
+   "bay": [
+    0,
+    190,
+    0
+   ],
+   "diem": 4440,
+   "tam_giac": 4428,
+   "vi_tri": 0,
+   "phap": 53280,
+   "chi_so": 106560
+  },
+  {
+   "ten": "Vòng bi trong",
+   "khoi": "tren",
+   "vl": "kim",
+   "bay": [
+    0,
+    0,
+    330
+   ],
+   "diem": 2260,
+   "tam_giac": 2240,
+   "vi_tri": 159696,
+   "phap": 186816,
+   "chi_so": 213936
+  },
+  {
+   "ten": "Vòng bi ngoài",
+   "khoi": "tren",
+   "vl": "kim",
+   "bay": [
+    0,
+    0,
+    -330
+   ],
+   "diem": 2260,
+   "tam_giac": 2240,
+   "vi_tri": 240816,
+   "phap": 267936,
+   "chi_so": 295056
+  },
+  {
+   "ten": "Chạc chữ U trên",
+   "khoi": "tren",
+   "vl": "nhua",
+   "bay": [
+    170,
+    0,
+    0
+   ],
+   "diem": 3196,
+   "tam_giac": 3156,
+   "vi_tri": 321936,
+   "phap": 360288,
+   "chi_so": 398640
+  },
+  {
+   "ten": "Chốt xi lanh trên",
+   "khoi": "tren",
+   "vl": "kim",
+   "bay": [
+    0,
+    0,
+    380
+   ],
+   "diem": 1448,
+   "tam_giac": 1466,
+   "vi_tri": 436512,
+   "phap": 453888,
+   "chi_so": 471264
+  },
+  {
+   "ten": "Vòng ôm C2",
+   "khoi": "tren",
+   "vl": "nhua",
+   "bay": [
+    -60,
+    0,
+    -300
+   ],
+   "diem": 4544,
+   "tam_giac": 7348,
+   "vi_tri": 488856,
+   "phap": 543384,
+   "chi_so": 597912
+  },
+  {
+   "ten": "Vòng ôm C1",
+   "khoi": "tren",
+   "vl": "nhua",
+   "bay": [
+    -60,
+    60,
+    -340
+   ],
+   "diem": 4706,
+   "tam_giac": 7640,
+   "vi_tri": 686088,
+   "phap": 742560,
+   "chi_so": 799032
+  },
+  {
+   "ten": "Giá đỡ AS5600",
+   "khoi": "tren",
+   "vl": "nhua",
+   "bay": [
+    -90,
+    0,
+    260
+   ],
+   "diem": 2250,
+   "tam_giac": 2244,
+   "vi_tri": 890712,
+   "phap": 917712,
+   "chi_so": 944712
+  },
+  {
+   "ten": "Đĩa chặn góc",
+   "khoi": "tren",
+   "vl": "nhua",
+   "bay": [
+    -120,
+    -40,
+    -260
+   ],
+   "diem": 4494,
+   "tam_giac": 4500,
+   "vi_tri": 971640,
+   "phap": 1025568,
+   "chi_so": 1079496
+  },
+  {
+   "ten": "Thanh cẳng tay",
+   "khoi": "duoi",
+   "vl": "nhua",
+   "bay": [
+    150,
+    -190,
+    0
+   ],
+   "diem": 2954,
+   "tam_giac": 2922,
+   "vi_tri": 1133496,
+   "phap": 1168944,
+   "chi_so": 1204392
+  },
+  {
+   "ten": "Chạc chữ U dưới",
+   "khoi": "duoi",
+   "vl": "nhua",
+   "bay": [
+    230,
+    -60,
+    0
+   ],
+   "diem": 3140,
+   "tam_giac": 3108,
+   "vi_tri": 1239456,
+   "phap": 1277136,
+   "chi_so": 1314816
+  },
+  {
+   "ten": "Chốt khuỷu",
+   "khoi": "duoi",
+   "vl": "kim",
+   "bay": [
+    0,
+    0,
+    420
+   ],
+   "diem": 1272,
+   "tam_giac": 1256,
+   "vi_tri": 1352112,
+   "phap": 1367376,
+   "chi_so": 1382640
+  },
+  {
+   "ten": "Chốt xi lanh dưới",
+   "khoi": "duoi",
+   "vl": "kim",
+   "bay": [
+    0,
+    0,
+    380
+   ],
+   "diem": 1448,
+   "tam_giac": 1466,
+   "vi_tri": 1397712,
+   "phap": 1415088,
+   "chi_so": 1432464
+  },
+  {
+   "ten": "Vòng ôm C3",
+   "khoi": "duoi",
+   "vl": "nhua",
+   "bay": [
+    120,
+    -160,
+    -280
+   ],
+   "diem": 4370,
+   "tam_giac": 7048,
+   "vi_tri": 1450056,
+   "phap": 1502496,
+   "chi_so": 1554936
+  },
+  {
+   "ten": "Vòng ôm C4",
+   "khoi": "duoi",
+   "vl": "nhua",
+   "bay": [
+    220,
+    -160,
+    -300
+   ],
+   "diem": 3308,
+   "tam_giac": 4976,
+   "vi_tri": 1639512,
+   "phap": 1679208,
+   "chi_so": 1718904
+  },
+  {
+   "ten": "Thân xi lanh",
+   "khoi": "vo",
+   "vl": "vo",
+   "bay": [
+    360,
+    60,
+    0
+   ],
+   "diem": 2993,
+   "tam_giac": 4136,
+   "vi_tri": 1778616,
+   "phap": 1814532,
+   "chi_so": 1850448
+  },
+  {
+   "ten": "Đầu xi lanh",
+   "khoi": "vo",
+   "vl": "vo",
+   "bay": [
+    360,
+    60,
+    0
+   ],
+   "diem": 2852,
+   "tam_giac": 2772,
+   "vi_tri": 1900080,
+   "phap": 1934304,
+   "chi_so": 1968528
+  },
+  {
+   "ten": "Động cơ xi lanh",
+   "khoi": "vo",
+   "vl": "vo",
+   "bay": [
+    360,
+    60,
+    0
+   ],
+   "diem": 2477,
+   "tam_giac": 3628,
+   "vi_tri": 2001792,
+   "phap": 2031516,
+   "chi_so": 2061240
+  },
+  {
+   "ten": "Đầu dây xi lanh",
+   "khoi": "vo",
+   "vl": "vo",
+   "bay": [
+    360,
+    60,
+    0
+   ],
+   "diem": 724,
+   "tam_giac": 708,
+   "vi_tri": 2104776,
+   "phap": 2113464,
+   "chi_so": 2122152
+  },
+  {
+   "ten": "Ốc và nẹp xi lanh",
+   "khoi": "vo",
+   "vl": "vo",
+   "bay": [
+    360,
+    60,
+    0
+   ],
+   "nho": true,
+   "diem": 6811,
+   "tam_giac": 10408,
+   "vi_tri": 2130648,
+   "phap": 2212380,
+   "chi_so": 2294112
+  },
+  {
+   "ten": "Ty xi lanh",
+   "khoi": "ty",
+   "vl": "kim",
+   "bay": [
+    330,
+    -120,
+    0
+   ],
+   "diem": 616,
+   "tam_giac": 610,
+   "vi_tri": 2419008,
+   "phap": 2426400,
+   "chi_so": 2433792
+  },
+  {
+   "ten": "Giá thử",
+   "khoi": "gia",
+   "vl": "nhom",
+   "bay": [
+    0,
+    -260,
+    0
+   ],
+   "diem": 784,
+   "tam_giac": 756,
+   "vi_tri": 2441112,
+   "phap": 2450520,
+   "chi_so": 2459928
+  }
+ ]
+}
