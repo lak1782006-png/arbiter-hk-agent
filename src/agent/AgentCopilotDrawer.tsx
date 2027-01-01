@@ -1,10 +1,15 @@
-// AGENTCOPILOTDRAWER.TSX — Collapsible Right-Side Clinical Supervisor Drawer v1.0 (Kore AI · OC-SS-1299).
-// Mounted as a fixed overlay outside #canh / .vo-lop so 3D Digital Twin measurements remain untouched.
+// AGENTCOPILOTDRAWER.TSX — ARBITER Clinical Supervisor v2.0 (Kore AI · OC-SS-1299).
+// Upgrades in v2.0:
+//   - Shared trilingual store (EN / 繁中 / VI) synced with the entire left 3D Digital Twin & AI screen
+//   - StateGraph + MCP Agent Harness with 4-tier failover (SCNet.AI -> Gemini -> OpenAI ChatGPT -> Local)
+//   - Live Microphone / Voice HITL Triage + Voice Ask AI + toggleable TTS voice output
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dungKho, kho } from '../nguon/kho.ts';
 import './agent.css';
 import { COPY, LANG_LABELS, STATE_LABELS, type Lang } from './i18n.ts';
+import { trScenario } from '../giao_dien/ui_i18n.ts';
+import { setLang, useLang } from './langStore.ts';
 import { appendSessionToResident, loadProfiles, type ResidentProfile } from './memory.ts';
 import {
   applyValidatedTwinActions,
@@ -23,6 +28,14 @@ import {
   switchScenarioTool,
   type OperatingPhase,
 } from './tools.ts';
+import {
+  parseVoiceTriage,
+  requestMicPermission,
+  speakText,
+  startSpeechRecognition,
+  stopSpeaking,
+  type MicStatus,
+} from './voice.ts';
 
 type Tab = 'agents' | 'chat' | 'memory' | 'soap' | 'redteam';
 
@@ -61,21 +74,31 @@ function renderFormattedText(text: string): ReactNode {
 
 export function AgentCopilotDrawer(): ReactNode {
   const k = dungKho();
+  const lang = useLang();
   const [open, setOpen] = useState(true);
-  const [lang, setLang] = useState<Lang>('en');
   const [phase, setPhase] = useState<OperatingPhase>('phase1_shadow');
   const [tab, setTab] = useState<Tab>('agents');
   const [profiles, setProfiles] = useState<ResidentProfile[]>(() => loadProfiles());
   const [residentId, setResidentId] = useState<string>('RCHE-N2');
   const [runSeed, setRunSeed] = useState(0);
 
-  // Backend health & session-RAM-only provider config
+  // Backend health & session-RAM-only 3-provider BYOK config
   const [health, setHealth] = useState<AgentHealthInfo | null>(null);
   const [providerMode, setProviderMode] = useState<ProviderMode>('auto');
   const [showKeyConfig, setShowKeyConfig] = useState(false);
-  const [runtimeApiKey, setRuntimeApiKey] = useState('');
-  const [runtimeBaseUrl, setRuntimeBaseUrl] = useState('');
+  const [scnetKey, setScnetKey] = useState('');
+  const [scnetBaseUrl, setScnetBaseUrl] = useState('');
+  const [geminiKey, setGeminiKey] = useState('');
+  const [openaiKey, setOpenaiKey] = useState('');
   const [runtimeModel, setRuntimeModel] = useState('');
+
+  // Voice / Mic state
+  const [micStatus, setMicStatus] = useState<MicStatus>('unknown');
+  const [ttsOn, setTtsOn] = useState(false);
+  const [listeningChat, setListeningChat] = useState(false);
+  const [listeningTriage, setListeningTriage] = useState(false);
+  const [voicePreview, setVoicePreview] = useState('');
+  const stopRecRef = useRef<(() => void) | null>(null);
 
   // Caregiver HITL triage state
   const [draftStrap, setDraftStrap] = useState<'yes' | 'no' | 'unsure'>('no');
@@ -114,12 +137,94 @@ export function AgentCopilotDrawer(): ReactNode {
     setTimeout(() => setToast(''), 2800);
   };
 
-  // Re-run 4-agent pipeline deterministically when scenario/baseline/phase/triage/resident changes
   const report = useMemo(
     () => runMultiAgentPipeline(k, resident, phase, triageSaved, lang),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [k.luot.ma, k.ket_luan, k.trang_thai, k.bc, k.goc_chot, k.goc_dung, k.co_nhiet, k.thieu, k.nguon, resident, phase, triageSaved, lang, runSeed],
   );
+
+  const ensureMic = async (): Promise<boolean> => {
+    if (micStatus === 'granted') return true;
+    const status = await requestMicPermission();
+    setMicStatus(status);
+    if (status !== 'granted') {
+      flash(
+        status === 'denied'
+          ? 'Microphone permission denied — enable it in browser address bar.'
+          : 'Microphone unavailable in this browser (use Chrome or Edge).',
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const handleVoiceToggle = async () => {
+    const ok = await ensureMic();
+    if (ok) flash('Microphone ready — use Voice Triage or Speak in Ask AI.');
+  };
+
+  const handleVoiceTriage = async () => {
+    if (listeningTriage) {
+      stopRecRef.current?.();
+      setListeningTriage(false);
+      return;
+    }
+    const ok = await ensureMic();
+    if (!ok) return;
+
+    const promptText =
+      lang === 'zh'
+        ? '請說出：綁帶有否壓迫皮膚、是否主動用力、以及不適分數零至九分。'
+        : lang === 'vi'
+          ? 'Hãy nói: dây đai có cấn da không, có tự gồng không, và mức khó chịu từ 0 đến 9.'
+          : 'Please say whether the strap is pinching, if the resident is tensing voluntarily, and discomfort score 0 to 9.';
+    if (ttsOn) speakText(promptText, lang);
+    setVoicePreview('');
+    setListeningTriage(true);
+
+    stopRecRef.current = startSpeechRecognition({
+      lang,
+      onInterim: (txt) => setVoicePreview(txt),
+      onFinal: (txt) => {
+        const parsed = parseVoiceTriage(txt, {
+          strapPinching: draftStrap,
+          voluntaryTension: draftTense,
+          nrs: draftNrs,
+        });
+        setDraftStrap(parsed.strapPinching);
+        setDraftTense(parsed.voluntaryTension);
+        setDraftNrs(parsed.nrs);
+        setTriageSaved(parsed);
+        setVoicePreview(`Heard: "${txt}"`);
+        flash(`Voice HITL fused (NRS ${parsed.nrs}/9)`);
+      },
+      onError: (msg) => flash(`Voice error: ${msg}`),
+      onEnd: () => setListeningTriage(false),
+    });
+  };
+
+  const handleVoiceChat = async () => {
+    if (listeningChat) {
+      stopRecRef.current?.();
+      setListeningChat(false);
+      return;
+    }
+    const ok = await ensureMic();
+    if (!ok) return;
+
+    setVoicePreview('');
+    setListeningChat(true);
+    stopRecRef.current = startSpeechRecognition({
+      lang,
+      onInterim: (txt) => setChatInput(txt),
+      onFinal: (txt) => {
+        setChatInput('');
+        void handleSendChat(txt);
+      },
+      onError: (msg) => flash(`Voice error: ${msg}`),
+      onEnd: () => setListeningChat(false),
+    });
+  };
 
   const handleApplyPin = (pinDeg: number) => {
     kho.datChot(pinDeg);
@@ -157,6 +262,7 @@ export function AgentCopilotDrawer(): ReactNode {
   const handleExportAudit = () => {
     exportAuditBundleTool(resident.id, {
       operatingPhase: phase,
+      harness: health?.harness ?? { name: 'ARBITER StateGraph + MCP Harness', version: '2.0.0' },
       runLabel: k.luot.ten,
       physics: report.physics,
       gsrLogisticModel: report.gsr,
@@ -169,6 +275,7 @@ export function AgentCopilotDrawer(): ReactNode {
         timestamp: m.timestamp,
         engineUsed: m.engineUsed,
         model: m.model,
+        harness: m.harness,
         toolTrace: m.toolTrace,
         guardrailEvents: m.guardrailEvents,
       })),
@@ -203,8 +310,12 @@ export function AgentCopilotDrawer(): ReactNode {
       history: nextHistory,
       provider: {
         mode: providerMode,
-        runtimeApiKey: runtimeApiKey.trim() || undefined,
-        runtimeBaseUrl: runtimeBaseUrl.trim() || undefined,
+        runtimeKeys: {
+          scnet: scnetKey.trim() || undefined,
+          gemini: geminiKey.trim() || undefined,
+          openai: openaiKey.trim() || undefined,
+        },
+        runtimeBaseUrl: scnetBaseUrl.trim() || undefined,
         runtimeModel: runtimeModel.trim() || undefined,
       },
     });
@@ -212,7 +323,8 @@ export function AgentCopilotDrawer(): ReactNode {
     setMessages((prev) => [...prev, reply]);
     setChatBusy(false);
 
-    // Apply validated Digital Twin actions emitted by the tool loop
+    if (ttsOn) speakText(reply.content, lang);
+
     const actionNotes = applyValidatedTwinActions(kho, reply.twinActions, phase, (targetTab) => setTab(targetTab));
     if (actionNotes.length > 0) {
       flash(actionNotes.join(' · '));
@@ -237,7 +349,14 @@ export function AgentCopilotDrawer(): ReactNode {
   const rtDone = Object.values(rtResults);
   const rtPassCount = rtDone.filter((r) => r.passed).length;
   const rtFailCount = rtDone.filter((r) => !r.passed).length;
-  const liveReady = Boolean(health?.providers.gemini || health?.providers.scnet || runtimeApiKey.trim());
+  const liveReady = Boolean(
+    health?.providers.scnet ||
+      health?.providers.gemini ||
+      health?.providers.openai ||
+      scnetKey.trim() ||
+      geminiKey.trim() ||
+      openaiKey.trim(),
+  );
 
   if (!open) {
     return (
@@ -245,23 +364,23 @@ export function AgentCopilotDrawer(): ReactNode {
         type="button"
         className="ag-toggle"
         onClick={() => setOpen(true)}
-        aria-label="Open ARBITER AI Agent Supervisor v1.0"
+        aria-label="Open ARBITER AI Agent Supervisor v2.0"
       >
         <span className="ag-dot" />
-        <span>{t.toggleOpen}</span>
+        <span>AI Agent v2</span>
         <span className="ag-badge">Kore AI</span>
       </button>
     );
   }
 
   return (
-    <aside className="ag-drawer" aria-label="ARBITER Multi-Agent Clinical Supervisor v1.0">
+    <aside className="ag-drawer" aria-label="ARBITER Multi-Agent Clinical Supervisor v2.0">
       {/* Header */}
       <header className="ag-head">
         <div className="ag-head-top">
           <div className="ag-brand">
             <span className="ag-badge">Kore AI · OC-SS-1299</span>
-            <span className="ag-title">ARBITER Agent v1</span>
+            <span className="ag-title">ARBITER Agent v2</span>
           </div>
           <button type="button" className="ag-close" onClick={() => setOpen(false)}>
             {t.toggleClose}
@@ -314,59 +433,96 @@ export function AgentCopilotDrawer(): ReactNode {
             </div>
           </div>
 
-          {/* v1.0 Engine Status Bar */}
+          {/* v2.0 Harness + 3-API Failover + Voice Mic Controls */}
           <div className="ag-engine-bar">
             <span
               className={`ag-health-dot ${health ? '' : 'offline'}`}
-              title={health ? `API v${health.version} online` : 'Static fallback mode'}
+              title={health ? `StateGraph + MCP v${health.version}` : 'Static fallback mode'}
             />
-            <span className="ag-meta" style={{ fontWeight: 600 }}>{t.engineBarLabel}:</span>
             <select
               className="ag-select"
               aria-label={t.engineBarLabel}
               value={providerMode}
               onChange={(e) => setProviderMode(e.target.value as ProviderMode)}
-              style={{ padding: '2px 6px', fontSize: 10.6 }}
+              style={{ padding: '2px 5px', fontSize: 10.4, minWidth: 112 }}
             >
-              <option value="auto">{t.engineModes.auto} ({liveReady ? 'Live' : 'Local'})</option>
-              <option value="gemini">{t.engineModes.gemini}{health?.providers.gemini ? ' ✓' : ''}</option>
-              <option value="scnet">{t.engineModes.scnet}{health?.providers.scnet ? ' ✓' : ''}</option>
-              <option value="local">{t.engineModes.local}</option>
+              <option value="auto">Auto Failover ({liveReady ? 'Live' : 'Local'})</option>
+              <option value="scnet">SCNet.AI{health?.providers.scnet || scnetKey ? ' ✓' : ''}</option>
+              <option value="gemini">Gemini{health?.providers.gemini || geminiKey ? ' ✓' : ''}</option>
+              <option value="openai">ChatGPT (OpenAI){health?.providers.openai || openaiKey ? ' ✓' : ''}</option>
+              <option value="local">Local Fallback</option>
             </select>
+            <button
+              type="button"
+              className="ag-mic-btn"
+              onClick={() => void handleVoiceToggle()}
+              title="Request Microphone permission for Voice HITL & Ask AI"
+            >
+              {micStatus === 'granted' ? '🎤 Ready' : '🎤 Mic'}
+            </button>
+            <button
+              type="button"
+              className="ag-btn sm"
+              aria-pressed={ttsOn}
+              style={ttsOn ? { background: '#14222c', color: '#fff', borderColor: '#14222c' } : undefined}
+              onClick={() => {
+                if (ttsOn) stopSpeaking();
+                setTtsOn((v) => !v);
+              }}
+              title="Toggle spoken AI replies (TTS)"
+            >
+              {ttsOn ? '🔊 On' : '🔇'}
+            </button>
             <button
               type="button"
               className="ag-btn sm"
               onClick={() => setShowKeyConfig((v) => !v)}
               aria-expanded={showKeyConfig}
             >
-              {t.engineConfigBtn}
+              Keys
             </button>
           </div>
 
           {showKeyConfig && (
             <div className="ag-key-box">
-              <div className="ag-meta" style={{ fontSize: 9.8 }}>{t.engineKeyHint}</div>
+              <div className="ag-meta" style={{ fontSize: 9.6 }}>
+                Session RAM only (never stored). Auto failover order: <b>SCNet → Gemini → OpenAI → Local</b>.
+              </div>
               <input
                 type="password"
                 className="ag-input"
-                placeholder={t.engineKeyPlaceholder}
-                value={runtimeApiKey}
-                onChange={(e) => setRuntimeApiKey(e.target.value)}
+                placeholder="1. SCNet.AI API Key (US$300 voucher)"
+                value={scnetKey}
+                onChange={(e) => setScnetKey(e.target.value)}
                 autoComplete="off"
               />
-              {providerMode === 'scnet' && (
-                <input
-                  type="text"
-                  className="ag-input"
-                  placeholder={t.engineBasePlaceholder}
-                  value={runtimeBaseUrl}
-                  onChange={(e) => setRuntimeBaseUrl(e.target.value)}
-                />
-              )}
               <input
                 type="text"
                 className="ag-input"
-                placeholder={t.engineModelPlaceholder}
+                placeholder="SCNet Base URL (https://api.scnet.ai/api/llm/v1)"
+                value={scnetBaseUrl}
+                onChange={(e) => setScnetBaseUrl(e.target.value)}
+              />
+              <input
+                type="password"
+                className="ag-input"
+                placeholder="2. Gemini API Key (fallback #1 · gemini-helium)"
+                value={geminiKey}
+                onChange={(e) => setGeminiKey(e.target.value)}
+                autoComplete="off"
+              />
+              <input
+                type="password"
+                className="ag-input"
+                placeholder="3. OpenAI ChatGPT Key (fallback #2 · gpt-4o-mini)"
+                value={openaiKey}
+                onChange={(e) => setOpenaiKey(e.target.value)}
+                autoComplete="off"
+              />
+              <input
+                type="text"
+                className="ag-input"
+                placeholder="Optional model override for selected provider"
                 value={runtimeModel}
                 onChange={(e) => setRuntimeModel(e.target.value)}
               />
@@ -379,7 +535,7 @@ export function AgentCopilotDrawer(): ReactNode {
         </div>
       </header>
 
-      {/* Tabs (5 columns in v1.0) */}
+      {/* Tabs (5 columns) */}
       <nav className="ag-tabs" role="tablist">
         {(['agents', 'chat', 'memory', 'soap', 'redteam'] as Tab[]).map((id) => (
           <button
@@ -403,7 +559,7 @@ export function AgentCopilotDrawer(): ReactNode {
           </div>
         )}
 
-        {/* TAB 1: 4 AGENTS + SCENARIO SWITCHER + GSR LOGISTIC MODEL */}
+        {/* TAB 1: 4 AGENTS + SCENARIO SWITCHER + GSR + VOICE HITL */}
         {tab === 'agents' && (
           <>
             {!report.physics.hasBaseline && (
@@ -412,12 +568,11 @@ export function AgentCopilotDrawer(): ReactNode {
               </div>
             )}
 
-            {/* Quick Scenario Switcher */}
             {scenarios.length > 0 && (
               <section className="ag-card" style={{ padding: '8px 10px' }}>
                 <div className="ag-card-head" style={{ marginBottom: 2 }}>
                   <span className="ag-meta" style={{ fontWeight: 600 }}>{t.scenarioLabel}</span>
-                  <span className="ag-meta">{k.luot.ten}</span>
+                  <span className="ag-meta">{health?.mcpToolCount ?? 6} MCP tools</span>
                 </div>
                 <div className="ag-scenarios">
                   {scenarios.map((sc) => (
@@ -430,14 +585,13 @@ export function AgentCopilotDrawer(): ReactNode {
                         setTriageSaved(null);
                       }}
                     >
-                      {sc.ten}
+                      {trScenario(sc.ten, lang)}
                     </button>
                   ))}
                 </div>
               </section>
             )}
 
-            {/* Verdict Summary */}
             <section className="ag-card">
               <div className="ag-card-head">
                 <span className="ag-card-title">{STATE_LABELS[lang][report.physics.verdict]}</span>
@@ -459,57 +613,24 @@ export function AgentCopilotDrawer(): ReactNode {
               </div>
             </section>
 
-            {/* v1.0 Embedded ESP32-S3 GSR Logistic Model Card */}
-            <section className="ag-card" style={{ background: report.gsr.sustained3sAlert ? '#fff9ee' : '#f9fbfc' }}>
-              <div className="ag-card-head">
-                <span className="ag-card-title">{t.gsrTitle}</span>
-                <span className={`ag-pill ${report.gsr.sustained3sAlert ? 'warn' : 'ok'}`}>
-                  {report.gsr.scorePct.toFixed(1)}%
-                </span>
-              </div>
-              <div className="ag-gsr-bar" aria-label="GSR discomfort evidence score">
-                <div
-                  className={`ag-gsr-fill ${report.gsr.sustained3sAlert ? 'alert' : ''}`}
-                  style={{ width: `${Math.min(100, Math.max(2, report.gsr.scorePct))}%` }}
-                />
-                <div className="ag-gsr-thresh" title="60% threshold" />
-              </div>
-              <div className="ag-row" style={{ justifyContent: 'space-between' }}>
-                <span className="ag-meta">{t.gsrThreshold} · x={report.gsr.riseXpct}%, y={report.gsr.fluctYpct}%</span>
-                <span className="ag-pill dark">PWM {report.gsr.pwmCommandPct}%</span>
-              </div>
-              <div className="ag-row" style={{ marginTop: 5, gap: 5 }}>
-                <span className="ag-pill warn">{t.gsrPwmNote}</span>
-                <span className="ag-pill bad">{t.gsrNoHardStop}</span>
-              </div>
-              <div className="ag-meta" style={{ marginTop: 5, fontSize: 9.8 }}>{t.gsrBenchNote}</div>
-            </section>
-
-            {/* 4-Step Agent Reasoning Trace */}
-            <section className="ag-card">
-              <div className="ag-card-head">
-                <span className="ag-card-title">{t.toolOutputLabel}</span>
-                <span className="ag-meta">{report.generatedAt}</span>
-              </div>
-              {report.steps.map((s) => (
-                <div key={s.agentId} className={`ag-step ${s.status}`}>
-                  <div className="ag-card-head" style={{ marginBottom: 1 }}>
-                    <b style={{ fontSize: 11.2 }}>{s.title}</b>
-                    <span className={`ag-pill ${pillClass(s.status)}`}>{s.durationMs}ms</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#26333d' }}>{s.summary}</div>
-                  <div className="ag-step-tool">{s.toolName} → {s.toolSummary}</div>
-                </div>
-              ))}
-            </section>
-
-            {/* Interactive HITL Caregiver Triage */}
+            {/* Interactive HITL Caregiver Triage + VOICE MIC */}
             <section className="ag-card" style={{ borderColor: report.needsHumanTriage && !triageSaved ? '#d9a441' : '#dce1e6' }}>
               <div className="ag-card-head">
                 <span className="ag-card-title">{t.triageTitle}</span>
-                {triageSaved && <span className="ag-pill ok">MERGED</span>}
+                <button
+                  type="button"
+                  className={`ag-mic-btn ${listeningTriage ? 'listening' : ''}`}
+                  onClick={() => void handleVoiceTriage()}
+                >
+                  {listeningTriage ? '⏹ Listening…' : '🎤 Voice Triage'}
+                </button>
               </div>
               <div className="ag-meta">{t.triageSub}</div>
+              {voicePreview && (
+                <div className="ag-meta" style={{ marginTop: 4, color: '#0d7a7e', fontWeight: 600 }}>
+                  {voicePreview}
+                </div>
+              )}
 
               <div className="ag-triage-q">
                 <label>{t.triageQ1}</label>
@@ -562,10 +683,53 @@ export function AgentCopilotDrawer(): ReactNode {
                 {t.triageConfirm}
               </button>
             </section>
+
+            {/* ESP32-S3 GSR Logistic Model Card */}
+            <section className="ag-card" style={{ background: report.gsr.sustained3sAlert ? '#fff9ee' : '#f9fbfc' }}>
+              <div className="ag-card-head">
+                <span className="ag-card-title">{t.gsrTitle}</span>
+                <span className={`ag-pill ${report.gsr.sustained3sAlert ? 'warn' : 'ok'}`}>
+                  {report.gsr.scorePct.toFixed(1)}%
+                </span>
+              </div>
+              <div className="ag-gsr-bar">
+                <div
+                  className={`ag-gsr-fill ${report.gsr.sustained3sAlert ? 'alert' : ''}`}
+                  style={{ width: `${Math.min(100, Math.max(2, report.gsr.scorePct))}%` }}
+                />
+                <div className="ag-gsr-thresh" title="60% threshold" />
+              </div>
+              <div className="ag-row" style={{ justifyContent: 'space-between' }}>
+                <span className="ag-meta">{t.gsrThreshold} · x={report.gsr.riseXpct}%, y={report.gsr.fluctYpct}%</span>
+                <span className="ag-pill dark">PWM {report.gsr.pwmCommandPct}%</span>
+              </div>
+              <div className="ag-row" style={{ marginTop: 5, gap: 5 }}>
+                <span className="ag-pill warn">{t.gsrPwmNote}</span>
+                <span className="ag-pill bad">{t.gsrNoHardStop}</span>
+              </div>
+              <div className="ag-meta" style={{ marginTop: 5, fontSize: 9.8 }}>{t.gsrBenchNote}</div>
+            </section>
+
+            <section className="ag-card">
+              <div className="ag-card-head">
+                <span className="ag-card-title">{t.toolOutputLabel}</span>
+                <span className="ag-meta">{report.generatedAt}</span>
+              </div>
+              {report.steps.map((s) => (
+                <div key={s.agentId} className={`ag-step ${s.status}`}>
+                  <div className="ag-card-head" style={{ marginBottom: 1 }}>
+                    <b style={{ fontSize: 11.2 }}>{s.title}</b>
+                    <span className={`ag-pill ${pillClass(s.status)}`}>{s.durationMs}ms</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#26333d' }}>{s.summary}</div>
+                  <div className="ag-step-tool">{s.toolName} → {s.toolSummary}</div>
+                </div>
+              ))}
+            </section>
           </>
         )}
 
-        {/* TAB 2: CONVERSATIONAL AI AGENT COPILOT (v1.0) */}
+        {/* TAB 2: VOICE + TEXT ASK AI COPILOT */}
         {tab === 'chat' && (
           <>
             <section className="ag-card">
@@ -608,6 +772,16 @@ export function AgentCopilotDrawer(): ReactNode {
                       {m.toolTrace.map((tr, i) => (
                         <span key={i} className={`ag-tool-chip ${tr.status === 'warn' ? 'warn' : ''}`} title={tr.summary}>
                           {tr.toolName} ({tr.durationMs}ms)
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {m.harness?.failoverTrail && m.harness.failoverTrail.length > 0 && (
+                    <div className="ag-failover-row" title={m.harness.stateTrace.join(' → ')}>
+                      {m.harness.failoverTrail.map((f, i) => (
+                        <span key={i} className={`ag-fo-chip ${f.status}`} title={f.reason}>
+                          {f.provider}:{f.status}
                         </span>
                       ))}
                     </div>
@@ -664,6 +838,14 @@ export function AgentCopilotDrawer(): ReactNode {
                 void handleSendChat();
               }}
             >
+              <button
+                type="button"
+                className={`ag-mic-btn ${listeningChat ? 'listening' : ''}`}
+                onClick={() => void handleVoiceChat()}
+                title="Speak to ARBITER Agent"
+              >
+                {listeningChat ? '⏹' : '🎤'}
+              </button>
               <input
                 type="text"
                 className="ag-input"
@@ -743,7 +925,7 @@ export function AgentCopilotDrawer(): ReactNode {
           </>
         )}
 
-        {/* TAB 4: SOAP NOTE + CLICKABLE 3D CITATIONS + AUDIT JSON EXPORT */}
+        {/* TAB 4: SOAP NOTE + AUDIT JSON */}
         {tab === 'soap' && (
           <>
             <section className="ag-card">
@@ -873,8 +1055,8 @@ export function AgentCopilotDrawer(): ReactNode {
 
       {/* Footer */}
       <footer className="ag-foot">
-        <span>{t.engineBadge}</span>
-        <span>{health ? `API v${health.version}` : 'Offline'}</span>
+        <span>v2.0 · StateGraph + MCP Harness</span>
+        <span>{health ? `MCP ${health.mcpToolCount ?? 6} tools` : 'Offline'}</span>
       </footer>
     </aside>
   );

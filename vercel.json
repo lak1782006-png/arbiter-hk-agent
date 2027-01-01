@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/**/*.js": {
-      "includeFiles": "server/agentCore.mjs"
+      "includeFiles": "server/*.mjs"
     }
   }
 }

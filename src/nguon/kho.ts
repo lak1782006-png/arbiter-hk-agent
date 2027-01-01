@@ -10,11 +10,11 @@ import { type PhanTich, phanTich, viSao } from '../luat/giai_thich.ts';
 import { CapUsb, GiuDeChay, type TinhTrangCap } from './cap_usb.ts';
 import moPhong from './mo_phong.json';
 
-export type Man = 'live' | 'replay' | 'baseline' | 'setup';
+export type Man = 'ai' | 'live' | 'replay' | 'baseline' | 'setup';
 export type Kieu = 1 | 2 | 3;
 export type Nguon = 'mo_phong' | 'truc_tiep' | 'phat_lai';
-export const CAC_MAN: Man[] = ['live', 'replay', 'baseline', 'setup'];
-export const TEN_MAN: Record<Man, string> = { live: 'Live', replay: 'Replay', baseline: 'Baseline', setup: 'Setup' };
+export const CAC_MAN: Man[] = ['ai', 'live', 'replay', 'baseline', 'setup'];
+export const TEN_MAN: Record<Man, string> = { ai: 'AI', live: 'Live', replay: 'Replay', baseline: 'Baseline', setup: 'Setup' };
 export const TEN_KIEU: Record<Kieu, string> = { 1: 'Bàn chụp', 2: 'Bản vẽ sống', 3: 'Mặt đồng hồ' };
 
 export interface LuotXem { ma: string; ten: string; so_lieu: Luot; su_that?: TinhHuong }
@@ -47,7 +47,7 @@ const cat = (khoa: string, x: string): void => { try { localStorage.setItem('nb_
 
 export class Kho {
   // ===== Thứ đổi thưa =====
-  man: Man = 'live';
+  man: Man = 'ai';
   kieu: Kieu = (Number(nho('kieu', '1')) || 1) as Kieu;
   nguon: Nguon = 'mo_phong';
   cho_emg: 'bap_tay' | 'cang_tay' = nho('cho_emg', 'bap_tay') as 'bap_tay' | 'cang_tay';
@@ -129,7 +129,7 @@ export class Kho {
       if (m === 'replay') { this.luot = this.luot_da_ghi[this.luot_da_ghi.length - 1] ?? { ...this.luotDo, so_lieu: chepLuot(this.luotDo.so_lieu) }; this.t = 0; }
       else this.luot = this.luotDo;
     }
-    if (m === 'replay') { this.tinhCaLuot(); this.chay = true; } else if (m === 'live') this.chay = true;
+    if (m === 'replay') { this.tinhCaLuot(); this.chay = true; } else if (m === 'live' || m === 'ai') this.chay = true;
     else if (m === 'baseline' && this.nguon === 'mo_phong') { this.luotLive = this.luot; this.batDauHinhThanh(); }
     this.tinhLai(); this.bao();
   }

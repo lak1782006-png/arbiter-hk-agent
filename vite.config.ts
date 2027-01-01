@@ -50,7 +50,7 @@ function attachAgentMiddleware(middlewares: {
   loadDotEnvIfPresent();
   middlewares.use((req, res, next) => {
     const urlPath = (req.url || '/').split('?')[0];
-    if (urlPath !== '/api/agent/health' && urlPath !== '/api/agent/chat') {
+    if (urlPath !== '/api/agent/health' && urlPath !== '/api/agent/chat' && urlPath !== '/api/agent/mcp') {
       next();
       return;
     }
@@ -63,6 +63,11 @@ function attachAgentMiddleware(middlewares: {
       if (req.method === 'GET' && urlPath === '/api/agent/health') {
         res.statusCode = 200;
         res.end(JSON.stringify(core.handleAgentHealth()));
+        return;
+      }
+      if (req.method === 'GET' && urlPath === '/api/agent/mcp') {
+        res.statusCode = 200;
+        res.end(JSON.stringify(core.handleMcpManifest()));
         return;
       }
       if (req.method === 'POST' && urlPath === '/api/agent/chat') {

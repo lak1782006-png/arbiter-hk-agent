@@ -46,7 +46,7 @@ addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement | null;
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || target?.closest?.('input, textarea, select, [contenteditable="true"], .ag-drawer')) return;
   if ('123'.includes(e.key)) kho.doiKieu(Number(e.key) as Kieu);
-  const f = ['F1', 'F2', 'F3', 'F4'].indexOf(e.key);
+  const f = ['F1', 'F2', 'F3', 'F4', 'F5'].indexOf(e.key);
   if (f >= 0) { e.preventDefault(); noi.nhoCho(); kho.doiMan(CAC_MAN[f]); }
   if (e.key === ' ' && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); if (kho.nguon !== 'truc_tiep' || kho.man === 'replay') kho.batTat(); }
   if (kho.nguon === 'truc_tiep' && (kho.man === 'live' || (kho.man === 'baseline' && kho.dang_ghi_mau)) && kho.cap === 'da noi' && kho.cam_bien.xi_lanh !== 'khoa') { if (e.key === 'ArrowUp') kho.nut.giu('g'); if (e.key === 'ArrowDown') kho.nut.giu('u'); }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleAgentChat, handleAgentHealth } from './agentCore.mjs';
+import { handleAgentChat, handleAgentHealth, handleMcpManifest } from './agentCore.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -76,6 +76,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && urlPath === '/api/agent/mcp') {
+    sendJson(res, 200, handleMcpManifest());
+    return;
+  }
+
   if (req.method === 'POST' && urlPath === '/api/agent/chat') {
     try {
       const raw = await readBody(req);
@@ -112,5 +117,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   const h = handleAgentHealth();
   console.log(`ARBITER Web v${h.version} (${h.ref}) listening on http://localhost:${PORT}`);
-  console.log(`Providers -> Gemini: ${h.providers.gemini} | SCNet.AI: ${h.providers.scnet} | Local Fallback: true`);
+  console.log(`Providers -> SCNet.AI: ${h.providers.scnet} | Gemini: ${h.providers.gemini} | OpenAI: ${h.providers.openai} | Local Fallback: true`);
 });

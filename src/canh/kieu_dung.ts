@@ -17,9 +17,9 @@ export interface GocNhin { az: number; el: number; rong: number; fov: number; kx
 const g = (az: number, el: number, rong: number, fov: number, kx: number, ky: number, tx = 0, ty = 0, mo = 0): GocNhin => ({ az, el, rong, fov, kx, ky, tx, ty, mo });
 /** mo = 1 là số liệu đã trải ra thành trục thời gian (màn Replay). */
 export const NHIN: Record<Kieu, Record<Man, GocNhin>> = {
-  1: { live: g(-10, 6, 770, 21, 0.612, 0.452), replay: g(0, 0, 1240, 21, 0.785, 0.335, 0, 0, 1), baseline: g(-4, 3, 775, 21, 0.545, 0.418), setup: g(-33, 11, 850, 21, 0.752, 0.47) },
-  2: { live: g(0, 0, 985, 1.6, 0.372, 0.4), replay: g(0, 0, 1240, 1.6, 0.44, 0.345, 0, 0, 1), baseline: g(0, 0, 862, 1.6, 0.575, 0.412), setup: g(-35, 24, 880, 1.6, 0.762, 0.47) },
-  3: { live: g(-6, 5, 605, 24, 0.168, 0.335), replay: g(0, 0, 1150, 24, 0.105, 0.285, 0, 0, 1), baseline: g(-3, 3, 612, 24, 0.158, 0.322), setup: g(28, 12, 700, 24, 0.17, 0.46) },
+  1: { ai: g(-12, 6, 860, 21, 0.625, 0.46), live: g(-10, 6, 770, 21, 0.612, 0.452), replay: g(0, 0, 1240, 21, 0.785, 0.335, 0, 0, 1), baseline: g(-4, 3, 775, 21, 0.545, 0.418), setup: g(-33, 11, 850, 21, 0.752, 0.47) },
+  2: { ai: g(-10, 8, 980, 1.6, 0.62, 0.46), live: g(0, 0, 985, 1.6, 0.372, 0.4), replay: g(0, 0, 1240, 1.6, 0.44, 0.345, 0, 0, 1), baseline: g(0, 0, 862, 1.6, 0.575, 0.412), setup: g(-35, 24, 880, 1.6, 0.762, 0.47) },
+  3: { ai: g(-8, 5, 720, 24, 0.62, 0.46), live: g(-6, 5, 605, 24, 0.168, 0.335), replay: g(0, 0, 1150, 24, 0.105, 0.285, 0, 0, 1), baseline: g(-3, 3, 612, 24, 0.158, 0.322), setup: g(28, 12, 700, 24, 0.17, 0.46) },
 };
 
 /** Trục thời gian của màn Replay, tính bằng u: cách mép trái, cách mép phải, đáy hàng dòng điện, chiều cao, giữa hàng EMG (cách mép dưới). */

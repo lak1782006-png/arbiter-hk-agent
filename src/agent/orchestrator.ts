@@ -63,11 +63,16 @@ export interface OrchestratorReport {
   soap: SoapNote;
 }
 
-export type ProviderMode = 'auto' | 'gemini' | 'scnet' | 'local';
+export type ProviderMode = 'auto' | 'scnet' | 'gemini' | 'openai' | 'local';
 
 export interface ProviderConfig {
   mode: ProviderMode;
   runtimeApiKey?: string;
+  runtimeKeys?: {
+    scnet?: string;
+    gemini?: string;
+    openai?: string;
+  };
   runtimeBaseUrl?: string;
   runtimeModel?: string;
 }
@@ -77,12 +82,36 @@ export interface AgentHealthInfo {
   version: string;
   ref?: string;
   team?: string;
+  harness?: {
+    name: string;
+    version: string;
+    protocol: string;
+    failoverOrder?: string[];
+  };
   providers: {
-    gemini: boolean;
     scnet: boolean;
+    gemini: boolean;
+    openai?: boolean;
     localFallback: boolean;
   };
   defaultGeminiModel?: string;
+  defaultOpenAiModel?: string;
+  mcpToolCount?: number;
+}
+
+export interface FailoverEntry {
+  provider: string;
+  status: 'ok' | 'skipped' | 'failed';
+  latencyMs: number;
+  reason: string;
+}
+
+export interface HarnessTrace {
+  name: string;
+  version: string;
+  protocol: string;
+  stateTrace: string[];
+  failoverTrail: FailoverEntry[];
 }
 
 export interface AgentToolTraceItem {
@@ -111,6 +140,7 @@ export interface AgentChatMessage {
   model?: string;
   fallbackReason?: string;
   latencyMs?: number;
+  harness?: HarnessTrace;
   toolTrace?: AgentToolTraceItem[];
   twinActions?: TwinAction[];
   guardrailEvents?: GuardrailDecision[];
@@ -488,6 +518,7 @@ export async function sendAgentChatTurn(params: {
         operatingPhase,
         providerMode: provider.mode,
         runtimeApiKey: provider.runtimeApiKey || undefined,
+        runtimeKeys: provider.runtimeKeys || undefined,
         runtimeBaseUrl: provider.runtimeBaseUrl || undefined,
         runtimeModel: provider.runtimeModel || undefined,
         resident,
@@ -515,6 +546,7 @@ export async function sendAgentChatTurn(params: {
       model?: string;
       fallbackReason?: string;
       latencyMs?: number;
+      harness?: HarnessTrace;
       toolTrace?: AgentToolTraceItem[];
       twinActions?: TwinAction[];
       guardrailEvents?: GuardrailDecision[];
@@ -529,6 +561,7 @@ export async function sendAgentChatTurn(params: {
       model: data.model,
       fallbackReason: data.fallbackReason,
       latencyMs: data.latencyMs,
+      harness: data.harness,
       toolTrace: data.toolTrace,
       twinActions: data.twinActions,
       guardrailEvents: data.guardrailEvents,

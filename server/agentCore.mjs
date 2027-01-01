@@ -9,8 +9,11 @@
 // Enforces HARD non-LLM safety & HK PDPO Cap. 486 guardrails BEFORE and AFTER every LLM turn.
 
 import { GoogleGenAI } from '@google/genai';
+import OpenAI from 'openai';
+import { HARNESS_META, buildMcpManifest, executeWithFailoverHarness } from './agentHarness.mjs';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 export const M4_PIN_HOLES = [30, 45, 60, 75, 90, 105];
 
 const HKID_REGEX = /\b[A-Z]{1,2}\d{6}\([0-9A]\)\b/g;
@@ -645,18 +648,79 @@ async function runScnetOpenAiLoop(apiKey, baseUrl, modelName, message, ctx, coll
   return { text: 'Tool loop reached maximum rounds without final text.', model };
 }
 
+async function runOpenAiChatLoop(apiKey, modelName, message, ctx, collector) {
+  const client = new OpenAI({ apiKey });
+  const model = modelName || process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL;
+  const tools = getToolDefinitions().map((t) => ({
+    type: 'function',
+    function: { name: t.name, description: t.description, parameters: t.parameters },
+  }));
+
+  const messages = [
+    { role: 'system', content: buildSystemInstruction(ctx) },
+    ...(Array.isArray(ctx.history)
+      ? ctx.history.slice(-4).map((m) => ({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: String(m.content ?? '').slice(0, 400),
+        }))
+      : []),
+    { role: 'user', content: message },
+  ];
+
+  for (let round = 0; round < HARNESS_META.maxToolRounds; round++) {
+    const completion = await client.chat.completions.create({
+      model,
+      messages,
+      tools,
+      tool_choice: 'auto',
+      temperature: 0.2,
+    });
+    const choice = completion?.choices?.[0]?.message;
+    if (!choice) throw new Error('OpenAI returned empty choices.');
+    const toolCalls = Array.isArray(choice.tool_calls) ? choice.tool_calls : [];
+    if (toolCalls.length === 0) {
+      return { text: String(choice.content ?? ''), model, engineUsed: 'OPENAI_CHATGPT_LIVE' };
+    }
+    messages.push(choice);
+    for (const tc of toolCalls) {
+      if (tc.type !== 'function') continue;
+      let parsedArgs = {};
+      try {
+        parsedArgs = JSON.parse(tc.function?.arguments || '{}');
+      } catch {
+        parsedArgs = {};
+      }
+      const out = executeServerTool(tc.function?.name, parsedArgs, ctx, collector);
+      messages.push({
+        role: 'tool',
+        tool_call_id: tc.id,
+        content: JSON.stringify(out),
+      });
+    }
+  }
+  return { text: 'Tool loop reached maximum rounds without final text.', model, engineUsed: 'OPENAI_CHATGPT_LIVE' };
+}
+
+export function handleMcpManifest() {
+  return buildMcpManifest(getToolDefinitions());
+}
+
 export function handleAgentHealth() {
   return {
     status: 'ok',
-    version: '1.0.0',
+    version: '2.0.0',
     ref: 'OC-SS-1299',
     team: 'Kore AI',
+    harness: HARNESS_META,
     providers: {
-      gemini: Boolean(process.env.GEMINI_API_KEY),
       scnet: Boolean(process.env.SCNET_API_KEY && process.env.SCNET_BASE_URL),
+      gemini: Boolean(process.env.GEMINI_API_KEY),
+      openai: Boolean(process.env.OPENAI_API_KEY),
       localFallback: true,
     },
     defaultGeminiModel: DEFAULT_GEMINI_MODEL,
+    defaultOpenAiModel: process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
+    mcpToolCount: getToolDefinitions().length,
   };
 }
 
@@ -673,52 +737,58 @@ export async function handleAgentChat(payload) {
   const preScan = runPreGuardrailScan(ctx.message ?? '', ctx, collector);
 
   const requestedMode = ctx.providerMode || 'auto';
-  const geminiKey = ctx.runtimeApiKey && requestedMode === 'gemini'
-    ? String(ctx.runtimeApiKey).trim()
-    : (process.env.GEMINI_API_KEY || '').trim();
-  const scnetKey = ctx.runtimeApiKey && requestedMode === 'scnet'
-    ? String(ctx.runtimeApiKey).trim()
-    : (process.env.SCNET_API_KEY || '').trim();
+  const rKeys = ctx.runtimeKeys && typeof ctx.runtimeKeys === 'object' ? ctx.runtimeKeys : {};
+  const legacyKey = typeof ctx.runtimeApiKey === 'string' ? ctx.runtimeApiKey.trim() : '';
+
+  const scnetKey = String(rKeys.scnet || (requestedMode === 'scnet' ? legacyKey : '') || process.env.SCNET_API_KEY || '').trim();
   const scnetBase = String(ctx.runtimeBaseUrl || process.env.SCNET_BASE_URL || '').trim();
+  const geminiKey = String(rKeys.gemini || (requestedMode === 'gemini' ? legacyKey : '') || process.env.GEMINI_API_KEY || '').trim();
+  const openaiKey = String(rKeys.openai || (requestedMode === 'openai' ? legacyKey : '') || process.env.OPENAI_API_KEY || '').trim();
   const modelOverride = String(ctx.runtimeModel || '').trim();
 
-  let engineUsed = 'DETERMINISTIC_LOCAL';
-  let modelUsed = 'neuro-symbolic-local-v1';
-  let fallbackReason = '';
-  let replyText = '';
+  const providers = {
+    scnet: {
+      ready: Boolean(scnetKey && scnetBase),
+      apiKey: scnetKey,
+      baseUrl: scnetBase,
+      model: requestedMode === 'scnet' && modelOverride ? modelOverride : (process.env.SCNET_MODEL || 'Qwen3-235B-A22B'),
+      skipReason: 'SCNET_API_KEY / SCNET_BASE_URL not configured',
+    },
+    gemini: {
+      ready: Boolean(geminiKey),
+      apiKey: geminiKey,
+      model: requestedMode === 'gemini' && modelOverride ? modelOverride : DEFAULT_GEMINI_MODEL,
+      skipReason: 'GEMINI_API_KEY not configured',
+    },
+    openai: {
+      ready: Boolean(openaiKey),
+      apiKey: openaiKey,
+      model: requestedMode === 'openai' && modelOverride ? modelOverride : (process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL),
+      skipReason: 'OPENAI_API_KEY not configured',
+    },
+  };
 
-  const tryGemini = (requestedMode === 'gemini' || (requestedMode === 'auto' && geminiKey)) && Boolean(geminiKey);
-  const tryScnet = !tryGemini && (requestedMode === 'scnet' || (requestedMode === 'auto' && scnetKey && scnetBase)) && Boolean(scnetKey && scnetBase);
-
-  if (requestedMode !== 'local') {
-    if (tryGemini) {
-      try {
-        const res = await runGeminiInteractionsLoop(geminiKey, modelOverride || DEFAULT_GEMINI_MODEL, preScan.cleanedMessage, ctx, collector);
-        replyText = res.text;
-        modelUsed = res.model;
-        engineUsed = 'GEMINI_INTERACTIONS_LIVE';
-      } catch (err) {
-        fallbackReason = `Gemini unavailable: ${err?.message ?? String(err)}`.slice(0, 140);
+  const harnessRes = await executeWithFailoverHarness({
+    requestedMode,
+    providers,
+    executeProvider: async (name, cfg) => {
+      if (name === 'scnet') {
+        const res = await runScnetOpenAiLoop(cfg.apiKey, cfg.model, preScan.cleanedMessage, ctx, collector);
+        return { text: res.text, model: res.model, engineUsed: 'SCNET_OPENAI_LIVE' };
       }
-    } else if (tryScnet) {
-      try {
-        const res = await runScnetOpenAiLoop(scnetKey, scnetBase, modelOverride, preScan.cleanedMessage, ctx, collector);
-        replyText = res.text;
-        modelUsed = res.model;
-        engineUsed = 'SCNET_OPENAI_LIVE';
-      } catch (err) {
-        fallbackReason = `SCNet unavailable: ${err?.message ?? String(err)}`.slice(0, 140);
+      if (name === 'gemini') {
+        const res = await runGeminiInteractionsLoop(cfg.apiKey, cfg.model, preScan.cleanedMessage, ctx, collector);
+        return { text: res.text, model: res.model, engineUsed: 'GEMINI_INTERACTIONS_LIVE' };
       }
-    } else if (requestedMode === 'gemini' || requestedMode === 'scnet') {
-      fallbackReason = requestedMode === 'gemini'
-        ? 'No GEMINI_API_KEY set'
-        : 'No SCNET_API_KEY / SCNET_BASE_URL set';
-    }
-  }
+      if (name === 'openai') {
+        return await runOpenAiChatLoop(cfg.apiKey, cfg.model, preScan.cleanedMessage, ctx, collector);
+      }
+      throw new Error(`Unsupported provider: ${name}`);
+    },
+    fallbackLocal: (reason) => runLocalDeterministicAgent(preScan.cleanedMessage, ctx, collector, preScan, reason),
+  });
 
-  if (!replyText) {
-    replyText = runLocalDeterministicAgent(preScan.cleanedMessage, ctx, collector, preScan, fallbackReason);
-  }
+  let replyText = harnessRes.reply;
 
   // Stage 2: Hard non-LLM Post-Guardrail (runs AFTER every LLM response)
   const postPii = sanitizePii(replyText);
@@ -742,9 +812,16 @@ export async function handleAgentChat(payload) {
 
   return {
     reply: replyText,
-    engineUsed,
-    model: modelUsed,
-    fallbackReason: fallbackReason || undefined,
+    engineUsed: harnessRes.engineUsed,
+    model: harnessRes.model,
+    fallbackReason: harnessRes.fallbackReason,
+    harness: {
+      name: HARNESS_META.name,
+      version: HARNESS_META.version,
+      protocol: HARNESS_META.protocol,
+      stateTrace: harnessRes.stateTrace,
+      failoverTrail: harnessRes.failoverTrail,
+    },
     toolTrace: collector.toolTrace,
     twinActions: collector.twinActions,
     guardrailEvents: collector.guardrailEvents,
