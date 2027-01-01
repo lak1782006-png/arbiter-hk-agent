@@ -506,7 +506,7 @@ export function AgentCopilotDrawer(): ReactNode {
               <input
                 type="password"
                 className="ag-input"
-                placeholder="2. Gemini API Key (fallback #1 · gemini-helium)"
+                placeholder="2. Gemini API Key (fallback #1 · gemini-3.5-flash-lite)"
                 value={geminiKey}
                 onChange={(e) => setGeminiKey(e.target.value)}
                 autoComplete="off"

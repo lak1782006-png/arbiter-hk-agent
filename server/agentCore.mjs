@@ -2,7 +2,7 @@
 // Team Kore AI · OC-SS-1299 · Hong Kong AI Agents Challenge 2026.
 //
 // Supports 3 transparent engine modes:
-//   1. 'gemini' — Google Gemini Interactions API (default model: gemini-helium) with real function calling
+//   1. 'gemini' — Google Gemini Interactions API (default model: gemini-3.5-flash-lite) with real function calling
 //   2. 'scnet'  — SCNet.AI OpenAI-compatible /chat/completions tool calling (HK contest US$300 compute voucher)
 //   3. 'local'  — Deterministic Neuro-Symbolic multi-tool planner fallback (zero API key required)
 //
@@ -12,7 +12,7 @@ import { GoogleGenAI } from '@google/genai';
 import OpenAI from 'openai';
 import { HARNESS_META, buildMcpManifest, executeWithFailoverHarness } from './agentHarness.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
+export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 export const M4_PIN_HOLES = [30, 45, 60, 75, 90, 105];
 

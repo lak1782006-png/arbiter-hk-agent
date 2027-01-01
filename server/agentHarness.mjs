@@ -2,7 +2,7 @@
 // Implements an auditable LangGraph-inspired deterministic state machine with:
 //   INGEST -> PRE_GUARDRAIL -> FAILOVER_ROUTER -> TOOL_LOOP -> POST_GUARDRAIL -> SPAN_TELEMETRY
 // Plus Model Context Protocol (MCP-2025-11 / JSON-RPC 2.0) tool manifest export
-// and 4-tier automatic failover: SCNet.AI -> Gemini (gemini-helium) -> OpenAI ChatGPT -> Local.
+// and 4-tier automatic failover: SCNet.AI -> Gemini (gemini-3.5-flash-lite) -> OpenAI ChatGPT -> Local.
 
 export const HARNESS_META = {
   name: 'ARBITER StateGraph + MCP Harness',
