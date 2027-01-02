@@ -56,6 +56,13 @@ const cohorts: Record<string, Record<'zh' | 'vi', string>> = {
   'Low EMG (19%)': { zh: '肌電訊號弱 (19%)', vi: 'EMG thấp (19%)' },
 };
 
+const RESIDENT_NAMES: Record<string, Record<Lang, [string, string]>> = {
+  'P-101': { en: ['Resident #01', 'Bed 101'], zh: ['院友 #01', '101 床'], vi: ['Người tập #01', 'Giường 101'] },
+  'P-102': { en: ['Resident #02', 'Bed 102'], zh: ['院友 #02', '102 床'], vi: ['Người tập #02', 'Giường 102'] },
+  'P-103': { en: ['Resident #03', 'Bed 103'], zh: ['院友 #03', '103 床'], vi: ['Người tập #03', 'Giường 103'] },
+  'P-104': { en: ['Resident #04', 'Bed 104'], zh: ['院友 #04', '104 床'], vi: ['Người tập #04', 'Giường 104'] },
+};
+
 const scale = (angle: number) => Math.max(0, Math.min(100, angle / 120 * 100)) + '%';
 
 function ResidentCard({ profile: p, lang, onSelectResident, onClose }:
@@ -68,9 +75,10 @@ function ResidentCard({ profile: p, lang, onSelectResident, onClose }:
   const verdict = latest?.verdict;
   const status = verdict === 'BINH THUONG' ? 'safe' :
     verdict === 'KEO QUA MUC' || verdict === 'KET CO KHI' ? 'alert' : 'neutral';
+  const namePair = RESIDENT_NAMES[p.id]?.[lang];
   return (
     <article>
-      <h3>{p.id}</h3>
+      <h3>{namePair ? <>{namePair[0]} <small>{namePair[1]}</small></> : p.label}</h3>
       <div className="ac-cohort">{lang === 'en' ? p.cohortTag : cohorts[p.cohortTag]?.[lang] ?? p.cohortTag}</div>
       <div className="ac-session">
         <span className="ac-pill" data-status={status}>{verdict ? STATE_LABELS[lang][verdict] : '--'}</span>
@@ -162,13 +170,15 @@ const styles = `
   border-radius: 50%; background: #d9340e;
 }
 .ag-clinic-modal h2 { margin: 24px 0 12px; font-size: 14px; font-weight: 600; }
-.ag-clinic-modal h3 { font-size: 18px; margin: 0; letter-spacing: -.025em; }
+.ag-clinic-modal h3 { font-size: 15px; line-height: 1.25; margin: 0; letter-spacing: -.02em; display: flex; flex-direction: column; gap: 2px; }
+.ag-clinic-modal h3 small { font-size: 11px; font-weight: 500; color: #525b63; letter-spacing: 0; }
 .ag-clinic-modal button {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
   background: white; color: #14171a; font: inherit; font-weight: 600;
-  border: var(--line); border-radius: 10px; padding: 9px 12px; cursor: pointer;
+  border: var(--line); border-radius: 10px; padding: 9px 14px; cursor: pointer;
 }
 .ag-clinic-modal button:hover { background: #14171a; color: white; }
-.ag-clinic-modal .ac-close { border-radius: 50%; }
+.ag-clinic-modal .ac-close { border-radius: 50%; width: 34px; height: 34px; padding: 0; }
 .ag-clinic-modal .ac-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
 .ag-clinic-modal article {
   display: flex; flex-direction: column; background: white;
@@ -192,7 +202,7 @@ const styles = `
 .ag-clinic-modal .ac-track i {
   position: absolute; top: -4px; width: 2px; height: 11px; background: #14171a; box-shadow: 0 0 0 1px white;
 }
-.ag-clinic-modal article button { margin-top: 18px; padding: 9px 3px; background: #f7f8fa; }
+.ag-clinic-modal article button { width: 100%; margin-top: 18px; padding: 9px 10px; background: #f7f8fa; }
 .ag-clinic-modal .ac-metrics { border-block: var(--line); gap: 0; padding: 18px 0; }
 .ag-clinic-modal .ac-metrics div { display: grid; align-content: start; gap: 3px; padding: 0 14px; }
 .ag-clinic-modal .ac-metrics div + div { border-left: var(--line); }

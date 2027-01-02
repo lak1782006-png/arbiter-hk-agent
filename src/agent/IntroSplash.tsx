@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './intro.css';
 
-const seenKey = 'arbiter_intro_seen';
-
-function shouldShow(force?: boolean) {
-  if (force || new URLSearchParams(location.search).getAll('intro').includes('1')) return true;
-  try { return sessionStorage.getItem(seenKey) === null; }
-  catch { return true; }
-}
-
 export function IntroSplash({ forceShow, onDone }: { forceShow?: boolean; onDone: () => void }) {
-  const [visible, setVisible] = useState(() => shouldShow(forceShow));
+  const [visible, setVisible] = useState(true);
   const finished = useRef(false);
   const callback = useRef(onDone);
   useEffect(() => { callback.current = onDone; }, [onDone]);
@@ -24,7 +16,6 @@ export function IntroSplash({ forceShow, onDone }: { forceShow?: boolean; onDone
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
-    try { sessionStorage.setItem(seenKey, '1'); } catch { /* Storage may be blocked. */ }
     setVisible(false);
     callback.current();
   }, []);

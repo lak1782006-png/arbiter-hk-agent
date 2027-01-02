@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dungKho, kho } from '../nguon/kho.ts';
 import type { Lang } from './i18n.ts';
+import { MicIcon } from './Icons.tsx';
 import { loadProfiles } from './memory.ts';
 import { runMultiAgentPipeline, sendAgentChatTurn, type AgentChatMessage } from './orchestrator.ts';
 import { playGeminiTts, requestMicPermission, startSpeechRecognition, stopSpeaking } from './voice.ts';
@@ -337,7 +338,7 @@ export function LiveVoiceOverlay({
           {state === 'speaking' ? (
             <span className="ag-lv-bars"><i /><i /><i /></span>
           ) : (
-            <span style={{ fontSize: 18, color: state === 'idle' ? '#14171a' : '#fff' }}>🎤</span>
+            <MicIcon size={21} style={{ color: state === 'idle' ? '#14171a' : '#fff' }} />
           )}
         </button>
         <div className="ag-lv-copy">

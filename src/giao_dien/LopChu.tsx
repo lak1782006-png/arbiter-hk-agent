@@ -10,7 +10,7 @@ import { GIAY_BAO, MOC } from '../luat/hoc_may.ts';
 import { TONG } from '../nguon/kich_ban.ts';
 import { useLang, setLang } from '../agent/langStore.ts';
 import type { Lang } from '../agent/i18n.ts';
-import { CONNECT_BANNER, MAN9_LABEL, T9, VERDICT9 } from './t9.ts';
+import { CONNECT_BANNER, MAN9_LABEL, T9, VERDICT9, WIRING_I18N } from './t9.ts';
 
 /** Đang mất một cảm biến mà chưa có kết luận nào: không được nói "bình thường". */
 const thieuSo = (k: Kho): boolean => !!k.thieu && k.trang_thai !== 'da chot' && k.trang_thai !== 'chua co mau' && (k.man === 'live' || k.man === 'replay');
@@ -51,7 +51,7 @@ function cau(k: Kho, lang: Lang): [string, string] {
       if (g.tt === 'xong') return [g.khoi_phuc ? (lang === 'en' ? 'Session recovered' : lang === 'zh' ? '已恢復未完成錄製' : 'Lấy lại được phiên dở') : g.tongDaQua < TONG - 1 ? (lang === 'en' ? 'Recording stopped' : lang === 'zh' ? '已停止錄製' : 'Đã dừng ghi') : (lang === 'en' ? 'Recording complete' : lang === 'zh' ? '錄製完成' : 'Đã ghi xong'), g.da_tai ? (lang === 'en' ? 'File saved locally.' : lang === 'zh' ? '檔案已下載。' : 'Đã tải file về máy.') : (lang === 'en' ? 'Download CSV to save.' : lang === 'zh' ? '請下載檔案儲存。' : 'Hãy tải file về máy.')];
       if (mat) return [mat[0], lang === 'en' ? 'Timer paused waiting for USB reconnect.' : lang === 'zh' ? '計時已暫停，等待重新連線。' : 'Đồng hồ đang đứng lại chờ mạch. Nối lại thì ghi tiếp, không mất phần đã có.'];
       return [g.tt === 'nghi' ? (lang === 'en' ? 'Paused' : lang === 'zh' ? '已暫停' : 'Đang tạm nghỉ') : g.pha.loai === 'chuan_bi' ? (lang === 'en' ? 'Prepare' : lang === 'zh' ? '準備' : 'Chuẩn bị') : `${g.pha.ma.slice(0, 2)}: ${g.pha.ngan}`, ''];
-    case 'wiring': { const m = CAC_MON.find((x) => x.ma === k.day) ?? CAC_MON[0]; return [m.ten, m.viec]; }
+    case 'wiring': { const m = CAC_MON.find((x) => x.ma === k.day) ?? CAC_MON[0]; const lm = WIRING_I18N[lang].modules[m.ma]; return [lm.name, lm.desc]; }
     case 'baseline': { const n = k.cacLuotMau().length;
       return [k.dang_hinh_thanh ? (lang === 'en' ? `Relaxed run ${n + 1}` : lang === 'zh' ? `放鬆回合 ${n + 1}` : `Lượt thả lỏng ${n + 1}`) : k.bc ? (lang === 'en' ? 'Baseline ready' : lang === 'zh' ? '基線已建立' : 'Đã có đường mẫu') : n ? (lang === 'en' ? `${n} runs recorded` : lang === 'zh' ? `已錄製 ${n} 次` : `Mới có ${n} lượt`) : (lang === 'en' ? 'No baseline' : lang === 'zh' ? '尚無基線' : 'Chưa có đường mẫu'),
         lang === 'en' ? 'Shaded band shows relaxed current across angles. Out-of-band spikes flag load.' : lang === 'zh' ? '陰影帶為放鬆時的正常電流範圍，超出即判定負載偏高。' : (k.dang_hinh_thanh ? 'Mỗi lượt để lại một nét mảnh. Các nét chồng lên nhau thành dải bình thường.' : 'Dải mờ là dòng điện bình thường ở từng góc. Nét đo ra khỏi dải là khung đang nặng hơn.')]; }
@@ -99,12 +99,15 @@ function NhanCanh({ k, lang }: { k: Kho; lang: Lang }) {
     {TICK_TANG.map((t) => <span className="nhan am" data-nhan={'ht' + t} key={'t' + t}>{t > 0 ? '+' + t : t < 0 ? '−' + -t : 0}</span>)}{TICK_DAO.map((t) => <span className="nhan am" data-nhan={'hd' + t} key={'d' + t}>{t}</span>)}
     <span className="nhan truc-ten" data-nhan="h_tang">{tx.aiAxisRise}</span><span className="nhan truc-ten" data-nhan="h_dao">{tx.aiAxisFluct}</span><span className="nhan moc60" data-nhan="h_moc">{tx.aiRedLine}</span><span className="nhan bi" data-nhan="h_bi" />
   </>;
-  if (man === 'wiring') return <>
-    {CAC_MON.map((m) => <button className="nhan mon" data-nhan={'m_' + m.ma} key={m.ma} aria-current={k.day === m.ma} onClick={() => k.chonDay(m.ma)}>{m.ma === 'nguon' ? 'Adapter 12 V' : m.ten}</button>)}
-    <span className="nhan mon-phu" data-nhan="m_esp">ESP32-S3</span><span className="nhan mon-phu" data-nhan="m_xi">Xi lanh</span><button className="nhan mon-phu" data-nhan="m_chi" onClick={() => k.chonDay('nguon')}>Cầu chì 3 A</button><button className="nhan mon-phu" data-nhan="m_dung" onClick={() => k.chonDay('nguon')}>Nút dừng</button>
-    {CHAN_ESP.map((c) => <span className="nhan chan-esp" data-nhan={'e' + c} key={c}>{c.slice(1)}</span>)}
-    {CHAN_MON.map((c, i) => <span className="nhan chan-mon" data-nhan={'c' + i} key={i}>{c}</span>)}
-  </>;
+  if (man === 'wiring') {
+    const wd = WIRING_I18N[lang];
+    return <>
+      {CAC_MON.map((m) => <button className="nhan mon" data-nhan={'m_' + m.ma} key={m.ma} aria-current={k.day === m.ma} onClick={() => k.chonDay(m.ma)}>{m.ma === 'nguon' ? wd.pcb.adapter : wd.modules[m.ma].name}</button>)}
+      <span className="nhan mon-phu" data-nhan="m_esp">{wd.pcb.esp}</span><span className="nhan mon-phu" data-nhan="m_xi">{wd.pcb.actuator}</span><button className="nhan mon-phu" data-nhan="m_chi" onClick={() => k.chonDay('nguon')}>{wd.pcb.fuse}</button><button className="nhan mon-phu" data-nhan="m_dung" onClick={() => k.chonDay('nguon')}>{wd.pcb.estop}</button>
+      {CHAN_ESP.map((c) => <span className="nhan chan-esp" data-nhan={'e' + c} key={c}>{c.slice(1)}</span>)}
+      {CHAN_MON.map((c, i) => <span className="nhan chan-mon" data-nhan={'c' + i} key={i}>{c}</span>)}
+    </>;
+  }
   return <>
     {VANH.LO.map((g) => <span className="nhan do" data-nhan={'do' + g} key={g}>{g}</span>)}
     {[0, 1, 2, 3].map((g) => <span className="nhan am" data-nhan={'A' + g} key={g}>{g} A</span>)}

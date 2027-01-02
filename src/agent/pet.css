@@ -1,8 +1,9 @@
 .ag-pet-wrap {
   position: fixed;
-  left: 20px;
-  bottom: 54px;
-  top: calc(100% - 106px);
+  right: 22px;
+  left: auto;
+  bottom: 72px;
+  top: auto;
   width: 52px;
   height: 52px;
   z-index: 55;
@@ -38,7 +39,8 @@
 .ag-pet-bot:hover .ag-pet-smile { display: block; }
 .ag-pet-bot span {
   position: absolute;
-  left: 58px;
+  right: 60px;
+  left: auto;
   white-space: nowrap;
   padding: 5px 11px;
   border-radius: 20px;
@@ -71,7 +73,8 @@
 }
 .ag-pet-menu {
   bottom: 62px;
-  left: 0;
+  right: 0;
+  left: auto;
   width: min(240px, 100vw - 32px);
   max-height: calc(100dvh - 130px);
   display: grid;
@@ -90,9 +93,9 @@
 .ag-pet-tour small { color: #525b63; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .ag-pet-tour strong { display: block; font-size: 16px; margin-top: 7px; letter-spacing: -.025em; }
 .ag-pet-tour p { margin: 5px 0 15px; color: #525b63; }
-.ag-pet-tour .ag-pet-close { position: absolute; right: 5px; top: 3px; font-size: 19px; }
-.ag-pet-tour button:nth-last-child(2) { border: 1px solid #14171a22; }
-.ag-pet-tour button:last-child { float: right; background: #14171a; color: #fff; }
+.ag-pet-tour .ag-pet-close { position: absolute; right: 5px; top: 3px; font-size: 19px; text-align: center; }
+.ag-pet-tour button:nth-last-child(2) { border: 1px solid #14171a22; text-align: center; }
+.ag-pet-tour button:last-child { float: right; background: #14171a; color: #fff; text-align: center; }
 .ag-pet-tour button:last-child:hover { background: #525b63; }
 .ag-pet-spotlight {
   position: fixed;

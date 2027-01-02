@@ -12,7 +12,7 @@ import { MUC_SETUP, gsrHoSai, type Kho, type MucSetup } from '../nguon/kho.ts';
 import { bipXong, moTieng } from './tieng.ts';
 import { useLang } from '../agent/langStore.ts';
 import type { Lang } from '../agent/i18n.ts';
-import { T9 } from './t9.ts';
+import { SETUP_I18N, T9, WIRING_I18N } from './t9.ts';
 
 const u = (x: number) => `calc(var(--u)*${x})`;
 
@@ -277,24 +277,46 @@ export function ManRecord({ k }: { k: Kho }): ReactNode {
 
 // ===== WIRING =====
 
-function trangThaiMon(k: Kho): string {
-  if (k.nguon !== 'truc_tiep' || k.cap !== 'da noi') return 'Chưa nối mạch nên chưa kiểm được dây.';
+function trangThaiMon(k: Kho, lang: Lang): string {
+  const wd = WIRING_I18N[lang], st = wd.status, sd = SETUP_I18N[lang].monStatus;
+  if (k.nguon !== 'truc_tiep' || k.cap !== 'da noi') return wd.notConnected;
   const c = k.cam_bien, t = k.sl.tt, g = k.sl.cuoi?.gsr ?? NaN;
+  const asMap: Record<string, string> = {
+    tot: sd.good,
+    'khong thay': sd.noSensor,
+    'mat nam cham': sd.noMagnet,
+    yeu: sd.weakMag,
+    manh: sd.strongMag,
+  };
   switch (k.day) {
-    case 'ina': return c.ina219 === 'tot' ? (k.dien_ap >= 6 ? `Mạch đang đọc được INA219, điện áp ${so(k.dien_ap, 1)} V.` : `Mạch thấy INA219, nhưng mới có ${so(k.dien_ap, 1)} V: chưa có điện 12 V.`) : 'Mạch không thấy INA219. Xem lại 4 dây nhỏ.';
-    case 'as': return c.as5600 === 'tot' ? 'Mạch đang đọc được góc.' : `AS5600: ${(c.as5600 && CHU_AS[c.as5600]) ?? 'đang chờ'}.`;
-    case 'tim': return t.nhip > 0 ? `Đang đọc được nhịp tim ${t.nhip}.` : '' + chuTim(k);
-    case 'gsr': return Number.isFinite(g) ? `Đang đọc được ${so(g, 1)} µS.` : 'Chưa có số GSR. Đeo vào ngón tay.';
-    case 'emg': return 'Gồng tay thử, xem sóng EMG ở màn Signals có phồng lên không.';
-    case 'nguon': return k.dien_ap >= 6 ? `Đang có điện ${so(k.dien_ap, 1)} V.` : 'Chưa có điện 12 V. Xem lại adapter và công tắc ổ điện.';
-    default: return c.xi_lanh === 'chay' ? 'Xi lanh đang mở khóa.' : 'Xi lanh đang khóa.';
+    case 'ina': return c.ina219 === 'tot' ? (k.dien_ap >= 6 ? st.inaOk(so(k.dien_ap, 1)) : st.inaNo12v(so(k.dien_ap, 1))) : st.inaMissing;
+    case 'as': return c.as5600 === 'tot' ? st.asOk : st.asState((c.as5600 && asMap[c.as5600]) ?? sd.waiting);
+    case 'tim': return t.nhip > 0 ? st.hrOk(t.nhip) : chuTim(k, lang);
+    case 'gsr': return Number.isFinite(g) ? st.gsrOk(so(g, 1)) : st.gsrMissing;
+    case 'emg': return st.emgHint;
+    case 'nguon': return k.dien_ap >= 6 ? st.powerOk(so(k.dien_ap, 1)) : st.powerNo12v;
+    default: return c.xi_lanh === 'chay' ? st.actUnlocked : st.actLocked;
   }
 }
 export function ManWiring({ k }: { k: Kho }): ReactNode {
+  const lang = useLang(), wd = WIRING_I18N[lang];
   const m = CAC_MON.find((x) => x.ma === k.day) ?? CAC_MON[0];
+  const lm = wd.modules[m.ma];
   return <>
-    <div className={'chan o' + (m.chan.length > 8 ? ' nhieu-chan' : '')} key={m.ma}><p className="dau"><span>Trên {m.ma === 'nguon' ? 'đường 12 V' : 'cảm biến'}</span><span>Cắm vào</span></p>{m.chan.map((c) => <p key={c.chan}><i style={{ background: MAU_DAY[c.loai] }} /><b>{c.chan}</b><span>{c.noi}</span></p>)}{m.trong && <p className="bo-trong"><i /><b>{m.trong}</b><span>bỏ trống</span></p>}<div className="luu">{m.luu}</div><div className="tinh-trang">{trangThaiMon(k)}</div></div>
-    <div className="dk mon o" role="group" aria-label="Chọn món">{CAC_MON.map((x) => <button key={x.ma} aria-current={x.ma === m.ma} onClick={() => k.chonDay(x.ma)}>{x.ten}</button>)}<small>Hình để xem dây, không đúng tỉ lệ.</small></div>
+    <div className={'chan o' + (m.chan.length > 8 ? ' nhieu-chan' : '')} key={m.ma}>
+      <p className="dau"><span>{m.ma === 'nguon' ? wd.onPower : wd.onSensor}</span><span>{wd.plugInto}</span></p>
+      {m.chan.map((c, idx) => {
+        const pair = lm.pins[idx];
+        return <p key={c.chan}><i style={{ background: MAU_DAY[c.loai] }} /><b>{pair?.[0] ?? c.chan}</b><span>{pair?.[1] ?? c.noi}</span></p>;
+      })}
+      {(lm.unused ?? m.trong) && <p className="bo-trong"><i /><b>{lm.unused ?? m.trong}</b><span>{wd.unused}</span></p>}
+      <div className="luu">{lm.note}</div>
+      <div className="tinh-trang">{trangThaiMon(k, lang)}</div>
+    </div>
+    <div className="dk mon o" role="group" aria-label={wd.chooseAria}>
+      {CAC_MON.map((x) => <button key={x.ma} aria-current={x.ma === m.ma} onClick={() => k.chonDay(x.ma)}>{wd.modules[x.ma].name}</button>)}
+      <small>{wd.footer}</small>
+    </div>
   </>;
 }
 
@@ -404,19 +426,22 @@ export function ManBaseline({ k }: { k: Kho }): ReactNode {
 // ===== SETUP =====
 
 const CHU_AS: Record<string, string> = { tot: 'Tốt', 'khong thay': 'Không thấy cảm biến', 'mat nam cham': 'Mất nam châm', yeu: 'Nam châm yếu', manh: 'Nam châm mạnh quá' };
-/** Nam châm yếu mà gần như không mất số nào thì vẫn là đọc tốt. */
-const chuDocGoc = (k: Kho, a: string): string => (a === 'tot' ? 'Tốt' : k.matGoc < 5 ? 'Đọc tốt' : `Mất ${so(k.matGoc, 0)} % số góc`);
+const chuDocGoc = (k: Kho, a: string, lang: Lang = 'vi'): string => {
+  const sd = SETUP_I18N[lang].monStatus;
+  return a === 'tot' ? sd.good : k.matGoc < 5 ? sd.good : sd.lostAngle(so(k.matGoc, 0));
+};
 
 /** Lúc mô phỏng thì mọi cảm biến ảo đều có. */
 const coIna = (k: Kho) => (k.nguon === 'truc_tiep' ? k.cam_bien.ina219 : 'tot'), coAs = (k: Kho) => (k.nguon === 'truc_tiep' ? k.cam_bien.as5600 : 'tot');
-interface MonDo { ten: string; phu: string; so: string; dat: (k: Kho) => boolean | null; chu: (k: Kho) => string; lam: (k: Kho) => ReactNode }
+interface MonDo { ten: string; phu: string; so: string; dat: (k: Kho) => boolean | null; chu: (k: Kho, lang: Lang) => string; lam: (k: Kho) => ReactNode }
 /** Thanh đo có vùng tốt ở giữa. */
 const Thanh = ({ ten, tu, den, trai, phai }: { ten: string; tu: number; den: number; trai: string; phai: string }): ReactNode => <div className="thanh-do"><span>{trai}</span><div><u style={{ left: `${tu * 100}%`, width: `${(den - tu) * 100}%` }} /><s data-kim={ten} /></div><span>{phai}</span></div>;
 
 /** Cảm biến nhịp tim đang thế nào, một câu ngắn. */
-export function chuTim(k: Kho): string {
-  const t = k.sl.tt; if (t.nhip > 0) return 'Tốt';
-  return t.tim_tt === 0 ? 'Không thấy cảm biến' : k.giayTim > 1 ? `Tìm nhịp, ${k.giayTim} giây` : 'Đang tìm nhịp';
+export function chuTim(k: Kho, lang: Lang = 'vi'): string {
+  const sd = SETUP_I18N[lang].monStatus;
+  const t = k.sl.tt; if (t.nhip > 0) return sd.good;
+  return t.tim_tt === 0 ? sd.noSensor : k.giayTim > 1 ? sd.searchingSec(k.giayTim) : sd.searching;
 }
 /** Điện lưới lọt vào EMG (số chưa lọc) dưới mức này thì mạch lọc tốt. Lấy từ mô phỏng ngày 31/12, cần thử lại trên người thật. */
 const NHIEU_TOT = 300;
@@ -449,19 +474,19 @@ function GocThat({ k }: { k: Kho }): ReactNode {
 }
 
 const NOI_MON: Record<MucSetup, MonDo> = {
-  nguon: { ten: 'Nguồn 12 V', phu: 'INA219', so: 'dien_ap', dat: (k) => coIna(k) === 'tot' && k.dien_ap >= 6, chu: (k) => (coIna(k) === null ? 'Đang chờ' : coIna(k) !== 'tot' ? 'Không thấy INA219' : k.dien_ap >= 6 ? 'Tốt' : 'Chưa có 12 V'),
+  nguon: { ten: 'Nguồn 12 V', phu: 'INA219', so: 'dien_ap', dat: (k) => coIna(k) === 'tot' && k.dien_ap >= 6, chu: (k, lang) => { const sd = SETUP_I18N[lang].monStatus; return coIna(k) === null ? sd.waiting : coIna(k) !== 'tot' ? sd.noIna : k.dien_ap >= 6 ? sd.good : sd.no12v; },
     lam: (k) => <><ol><li>Cắm adapter 12 V vào ổ có công tắc, đặt sát tay. Đó là nút dừng tạm của bạn.</li><li>Bật công tắc: số phải lên khoảng 12 V.</li><li>Lúc khung chạy, dòng điện phải khác 0. Đang đo <b data-so="dong" />.</li></ol>{k.cam_bien.ina219 === 'khong thay' && <small className="canh-bao">Không thấy INA219: xem lại 4 dây nhỏ VCC, GND, SDA (chân 8), SCL (chân 9).</small>}</> },
-  xilanh: { ten: 'Xi lanh', phu: 'BTS7960', so: 'muc', dat: (k) => (k.sl.tt.mo_khoa ? true : null), chu: (k) => (k.sl.tt.mo_khoa ? 'Đã mở khóa' : 'Đang khóa'),
+  xilanh: { ten: 'Xi lanh', phu: 'BTS7960', so: 'muc', dat: (k) => (k.sl.tt.mo_khoa ? true : null), chu: (k, lang) => { const sd = SETUP_I18N[lang].monStatus; return k.sl.tt.mo_khoa ? sd.unlocked : sd.locked; },
     lam: (k) => <><ol><li>Khung trống, không ai đeo. Bật điện 12 V.</li><li>Bấm Mở khóa, rồi giữ từng nút và nhìn khung thật.</li><li>Giữ gập mà khung lại duỗi: bấm Đảo chiều.</li></ol><div className="hang-nut">{!k.sl.tt.mo_khoa ? <NutKhoa k={k} lop="chay" /> : <NutGiu k={k} />}<NutDung k={k} /><button onClick={() => k.phim('m')}>Đảo chiều</button></div></> },
-  goc: { ten: 'Góc', phu: 'AS5600', so: 'goc', dat: (k) => !!coAs(k) && !/khong thay|mat/.test(coAs(k)!) && k.daDo && !k.goc_im, chu: (k) => { const a = coAs(k); return !a ? 'Đang chờ' : k.goc_im ? 'Khung đứng yên' : a !== 'tot' && a !== 'yeu' && a !== 'manh' ? CHU_AS[a] : !k.daDo ? (k.ban_cu ? 'Bản cũ, chưa đo được' : 'Chưa đo hành trình') : chuDocGoc(k, a); },
+  goc: { ten: 'Góc', phu: 'AS5600', so: 'goc', dat: (k) => !!coAs(k) && !/khong thay|mat/.test(coAs(k)!) && k.daDo && !k.goc_im, chu: (k, lang) => { const sd = SETUP_I18N[lang].monStatus; const a = coAs(k); const am: Record<string, string> = { 'khong thay': sd.noSensor, 'mat nam cham': sd.noMagnet, yeu: sd.weakMag, manh: sd.strongMag }; return !a ? sd.waiting : k.goc_im ? sd.armStalled : a !== 'tot' && a !== 'yeu' && a !== 'manh' ? (am[a] ?? CHU_AS[a]) : !k.daDo ? (k.ban_cu ? sd.oldFw : sd.unmeasured) : chuDocGoc(k, a, lang); },
     lam: (k) => { const t = k.sl.tt, ht = k.ts.ht; return <>
       <Thanh ten="agc" tu={0.2} den={0.8} trai="Nam châm gần quá" phai="xa quá" />
       <div className="hang-nut">{!t.mo_khoa ? <NutKhoa k={k} lop="chay" /> : k.ban_cu ? null : <NutGiu k={k} ds={['c']} />}<NutDung k={k} /><small className={k.ban_cu || k.goc_im || k.do_hong ? 'canh-bao' : ''}>{k.goc_im ? 'Có điện mà khung đứng yên, nên mạch đã dừng. Xem 3 bước dưới.' : k.ban_cu ? 'Mạch đang chạy bản cũ nên chưa đo được. Nạp bản 02d mới trước.' : t.do_ht === 1 ? 'Đang gập hết cỡ' : t.do_ht === 2 ? 'Đang duỗi hết cỡ' : k.do_hong ? (ht > 0 ? `Lần đo vừa rồi không xong. ${so(ht, 0)}° là số của lần trước.` : 'Lần đo vừa rồi không xong. Giữ nút để đo lại.') : ht > 0 ? `Khung đi được ${so(ht, 0)}°, web cho đi hết.` : 'Khung trống. Giữ tới khi web báo xong.'}</small></div>
       <small>10 giây qua góc đổi <b data-so="goc_doi" />{t.luc_tu >= 0 && <>, lực từ <b>{t.luc_tu}</b></>}</small>
       {k.goc_im ? <ol><li>Khung bị kẹt: tắt 12 V, gỡ chỗ kẹt.</li><li>Điện yếu: {t.muc_dung < t.muc_dat && !k.do_hong ? <>AI đang hạ còn <b>{t.muc_dung} %</b>, bấm Tắt học máy ở màn AI.</> : <>đang <b>{t.muc_dat} %</b>, tăng thêm ở màn Arm.</>} Rồi giữ gập hoặc duỗi: góc đổi 10° là hết báo.</li><li>Khung có chạy mà số góc không đổi: lúc đó mới xem nam châm và dây AS5600, chân DIR nối GND.</li></ol> : ht > 0 ? <GocThat k={k} /> : <small>Khung tự gập hết rồi duỗi hết. Mạch nhớ hai đầu này, nên không cần chốt chặn.</small>}</>; } },
-  gsr: { ten: 'Da', phu: 'GSR', so: 'gsr', dat: (k) => k.sl.tt.ma_gsr === 0 || k.sl.tt.ma_gsr === 3, chu: (k) => { const c = chuGsr(k); return c[0].toUpperCase() + c.slice(1); },
+  gsr: { ten: 'Da', phu: 'GSR', so: 'gsr', dat: (k) => k.sl.tt.ma_gsr === 0 || k.sl.tt.ma_gsr === 3, chu: (k, lang) => { const c = chuGsr(k, lang); return c[0].toUpperCase() + c.slice(1); },
     lam: (k) => <><ol><li>Tháo 2 miếng khỏi ngón tay, chờ 3 giây rồi bấm:<NutGhi k={k} c="h" ten="Ghi lúc chưa đeo" /></li><li>Đeo vào ngón trỏ và ngón giữa tay trái, ôm vừa, để tay yên 30 giây:<TienDoDa k={k} /></li></ol><small>Số thường từ 1 tới 20 µS. Không có số: miếng dán hở hoặc đứt dây.</small></> },
-  emg: { ten: 'Cơ', phu: 'EMG', so: 'emg_s', dat: (k) => { const s = emgSao(k.sl.tt); return s === 'het' || s === 'bo' || !(k.sl.tt.emg_nghi > 0) ? false : s === 'loc' ? null : true; }, chu: (k) => { const s = emgSao(k.sl.tt), n = k.sl.tt.emg_nghi; return s === 'bo' ? 'Nhiễu lớn quá' : s === 'het' ? 'Nhiễu tràn hết' : s === 'loc' ? (n > 0 ? `Có nhiễu, lúc nghỉ ${so(n, 0)}` : 'Có nhiễu, cần ghi lại') : n > 0 ? `Lúc nghỉ ${so(n, 0)}` : 'Chưa ghi lúc nghỉ'; },
+  emg: { ten: 'Cơ', phu: 'EMG', so: 'emg_s', dat: (k) => { const s = emgSao(k.sl.tt); return s === 'het' || s === 'bo' || !(k.sl.tt.emg_nghi > 0) ? false : s === 'loc' ? null : true; }, chu: (k, lang) => { const sd = SETUP_I18N[lang].monStatus; const s = emgSao(k.sl.tt), n = k.sl.tt.emg_nghi; return s === 'bo' ? sd.noisy : s === 'het' ? sd.saturated : s === 'loc' ? (n > 0 ? sd.restLabel(so(n, 0)) : sd.noisyNeedRec) : n > 0 ? sd.restLabel(so(n, 0)) : sd.noRest; },
     lam: (k) => { const t = k.sl.tt; return <><ol><li>Rút sạc laptop. Dán cảm biến dọc bắp cơ tay phải.</li><li>Bật 12 V trước, thả lỏng 3 giây rồi bấm:<NutGhi k={k} c="n" ten="Ghi lúc cơ nghỉ" /></li>{t.emg_nghi > 0 && <li>Gồng thử, số phải lên từ 2 lần. Đang <b data-so="emg_lan" />.</li>}</ol>
       <div className="hang"><span>Dán ở</span><div>{([['bap_tay', 'Bắp tay'], ['cang_tay', 'Cẳng tay']] as const).map(([m, x]) => <button key={m} aria-current={k.cho_emg === m} onClick={() => k.datChoEmg(m)}>{x}</button>)}</div></div>
       <small className={emgSao(t) !== 'sach' || t.emg_nhieu >= NHIEU_TOT ? 'canh-bao' : ''}>Điện lưới lọt vào <b data-so="nhieu" />{emgSao(t) === 'sach' ? (t.emg_nhieu >= NHIEU_TOT ? `, nên dưới ${NHIEU_TOT}` : '') : `, cần dưới ${NHIEU_TOT}`}{emgSao(t) === 'sach' ? <>, mạch đã lọc còn <b data-so="emg_s" />.</> : emgSao(t) === 'loc' ? `. Mạch chỉ dùng được ${so(t.emg_dung, 0)} % số đo, nên chỉ nhận ra lúc gồng mạnh.` : `. Tràn ${so(t.emg_kich, 0)} % số đo${emgSao(t) === 'bo' ? ', và bản trên mạch chưa biết lọc' : ', không còn gì để lọc'}. Cho laptop chạy pin, xoay ngược phích adapter 12 V, dán lại cho sát da.`}</small></>; } },
@@ -471,17 +496,38 @@ const NOI_MON: Record<MucSetup, MonDo> = {
       <small>Số này để xem và ghi mẫu. Học máy không dùng, vì thử trên người thật nó không giúp đoán đúng hơn.</small></>; } },
 };
 
+const SETUP_DETAIL_EN: Record<MucSetup, (k: Kho) => ReactNode> = {
+  nguon: () => <><ol><li>Plug the 12 V adapter into a switched outlet within arm&apos;s reach (secondary safety cut-off).</li><li>Switch power ON — reading should rise near 12 V.</li><li>Current should rise above 0 A while the actuator moves: <b data-so="dong" />.</li></ol></>,
+  xilanh: (k) => <><ol><li>Confirm the frame is empty and 12 V power is ON.</li><li>Click Unlock, then hold flex/extend while observing the real frame.</li><li>If directions are reversed, click Invert direction.</li></ol><div className="hang-nut">{!k.sl.tt.mo_khoa ? <NutKhoa k={k} lop="chay" /> : <NutGiu k={k} />}<NutDung k={k} /><button onClick={() => k.phim('m')}>Invert direction</button></div></>,
+  goc: (k) => <><Thanh ten="agc" tu={0.2} den={0.8} trai="Magnet too close" phai="too far" /><div className="hang-nut">{!k.sl.tt.mo_khoa ? <NutKhoa k={k} lop="chay" /> : k.ban_cu ? null : <NutGiu k={k} ds={['c']} />}<NutDung k={k} /><small>{k.ts.ht > 0 ? `Measured travel: ${so(k.ts.ht, 0)}°.` : 'Empty frame. Hold until calibration finishes.'}</small></div><small>10 s angle delta: <b data-so="goc_doi" /></small></>,
+  gsr: (k) => <><ol><li>Remove both finger straps, wait 3 s, then record unworn baseline:<NutGhi k={k} c="h" ten="Record unworn" /></li><li>Wear on left index and middle fingers and stay still 30 s:<TienDoDa k={k} /></li></ol><small>Typical range: 1–20 µS. Blank reading indicates loose strap or open lead.</small></>,
+  emg: (k) => <><ol><li>Unplug laptop charger. Place sensor along the right biceps/forearm belly.</li><li>Power 12 V first, relax 3 s, then record rest baseline:<NutGhi k={k} c="n" ten="Record rest" /></li></ol><div className="hang"><span>Placement</span><div>{([['bap_tay', 'Biceps'], ['cang_tay', 'Forearm']] as const).map(([m, x]) => <button key={m} aria-current={k.cho_emg === m} onClick={() => k.datChoEmg(m)}>{x}</button>)}</div></div><small>AC hum: <b data-so="nhieu" /> (target &lt; {NHIEU_TOT}). Filtered: <b data-so="emg_s" />.</small></>,
+  tim: (k) => <><ol><li>Set the onboard micro-switch to I2C mode.</li><li>Rest fingertip gently without pressing hard.</li><li>Wait ~30 s for the first lock; updates every 4 s thereafter.</li></ol><small>{k.sl.tt.nhip > 0 ? <>SpO2: <b data-so="spo2" />. Resting HR is typically 60–100 bpm.</> : 'Displayed for monitoring and CSV logging only — not used by the ML model.'}</small></>,
+};
+
+const SETUP_DETAIL_ZH: Record<MucSetup, (k: Kho) => ReactNode> = {
+  nguon: () => <><ol><li>將 12 V 變壓器插入附開關的插座並放在手邊作為備用斷電。</li><li>開啟電源後，讀數應上升至約 12 V。</li><li>推桿運行時電流應大於 0 A：目前 <b data-so="dong" />。</li></ol></>,
+  xilanh: (k) => <><ol><li>確認支架未配戴且 12 V 電源已開啟。</li><li>點擊解鎖後，按住屈曲／伸展並觀察實際方向。</li><li>若方向相反，請點擊反轉方向。</li></ol><div className="hang-nut">{!k.sl.tt.mo_khoa ? <NutKhoa k={k} lop="chay" /> : <NutGiu k={k} />}<NutDung k={k} /><button onClick={() => k.phim('m')}>反轉方向</button></div></>,
+  goc: (k) => <><Thanh ten="agc" tu={0.2} den={0.8} trai="磁鐵過近" phai="過遠" /><div className="hang-nut">{!k.sl.tt.mo_khoa ? <NutKhoa k={k} lop="chay" /> : k.ban_cu ? null : <NutGiu k={k} ds={['c']} />}<NutDung k={k} /><small>{k.ts.ht > 0 ? `已量測行程：${so(k.ts.ht, 0)}°。` : '請保持支架空載並按住量測行程。'}</small></div><small>10 秒角度變化：<b data-so="goc_doi" /></small></>,
+  gsr: (k) => <><ol><li>取下兩個手指貼片，等待 3 秒後記錄空載基準：<NutGhi k={k} c="h" ten="記錄空載基準" /></li><li>配戴於左手食指與中指並靜止 30 秒：<TienDoDa k={k} /></li></ol><small>正常範圍約 1–20 µS；無讀數代表貼片鬆脫或斷線。</small></>,
+  emg: (k) => <><ol><li>拔除筆電充電器，將感測器貼於右臂肌腹。</li><li>先開 12 V 並放鬆 3 秒後記錄靜息值：<NutGhi k={k} c="n" ten="記錄靜息基準" /></li></ol><div className="hang"><span>貼片位置</span><div>{([['bap_tay', '上臂'], ['cang_tay', '前臂']] as const).map(([m, x]) => <button key={m} aria-current={k.cho_emg === m} onClick={() => k.datChoEmg(m)}>{x}</button>)}</div></div><small>工頻干擾：<b data-so="nhieu" />（建議 &lt; {NHIEU_TOT}），濾波後：<b data-so="emg_s" />。</small></>,
+  tim: (k) => <><ol><li>將板上的小撥動開關切換至 I2C 模式。</li><li>指尖輕放感測器，勿用力按壓。</li><li>約需 30 秒出現首次讀數，之後每 4 秒更新。</li></ol><small>{k.sl.tt.nhip > 0 ? <>血氧 SpO2：<b data-so="spo2" />。靜息心率通常為 60–100 bpm。</> : '僅供即時檢視與錄製紀錄，不納入 AI 模型判斷。'}</small></>,
+};
+
 export function ManSetup({ k }: { k: Kho }): ReactNode {
+  const lang = useLang(), sl = SETUP_I18N[lang];
   const noi = k.cap === 'da noi', tt = k.nguon === 'truc_tiep', chon = k.muc_setup ?? (noi ? MUC_SETUP.find((m) => !NOI_MON[m].dat(k)) : null) ?? 'nguon', m = NOI_MON[chon];
+  const monTitle = sl.monNames[chon];
   const vua = k.vua_xong?.luc; useEffect(() => { if (vua) bipXong(); }, [vua]);
+  const detailNode = lang === 'en' ? SETUP_DETAIL_EN[chon](k) : lang === 'zh' ? SETUP_DETAIL_ZH[chon](k) : m.lam(k);
   return <>
     <div className="noi o">
-      <button className="chinh" disabled={(k.cap === 'dang noi' && !k.loi_cap) || !coWebSerial()} onClick={() => void (noi || k.cap === 'dang noi' ? k.ngatMach() : k.noiMach())}>{noi ? 'Ngắt mạch' : k.cap === 'dang noi' ? (k.loi_cap ? 'Ngắt, thử lại' : 'Đang nối') : k.cap === 'mat ket noi' ? 'Nối lại' : 'Nối mạch'}</button>
-      {tt && <button onClick={() => k.dungMoPhong()}>Dùng mô phỏng</button>}
-      {!coWebSerial() && <small>Trình duyệt này không đọc được cáp USB. Hãy mở bằng Chrome hoặc Edge.</small>}
-      {noi ? <div className="mach-bao">Đang nhận <b data-so="dong_giay">0</b> dòng mỗi giây. Mạch báo:{k.loi_bao.slice(-4).map((s, i) => <span key={i}>{s}</span>)}</div> : <ol className="huong-dan"><li>Rút sạc laptop nếu đang dán EMG lên da.</li><li>Đóng Serial Monitor.</li><li>Cắm cáp USB vào ESP32-S3 đã nạp bản 02d mới.</li><li>Bấm Nối mạch, chọn dòng có chữ USB hoặc COM.</li></ol>}
+      <button className="chinh" disabled={(k.cap === 'dang noi' && !k.loi_cap) || !coWebSerial()} onClick={() => void (noi || k.cap === 'dang noi' ? k.ngatMach() : k.noiMach())}>{noi ? sl.disconnect : k.cap === 'dang noi' ? (k.loi_cap ? sl.disconnectRetry : sl.connecting) : k.cap === 'mat ket noi' ? sl.reconnect : sl.connect}</button>
+      {tt && <button onClick={() => k.dungMoPhong()}>{sl.useSim}</button>}
+      {!coWebSerial() && <small>{sl.noSerial}</small>}
+      {noi ? <div className="mach-bao">{sl.rxPrefix} <b data-so="dong_giay">0</b> {sl.rxSuffix}{k.loi_bao.slice(-4).map((s, i) => <span key={i}>{s}</span>)}</div> : <ol className="huong-dan">{sl.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>}
     </div>
-    <div className="cam-bien o" role="tablist" aria-label="Từng cảm biến">{MUC_SETUP.map((x) => { const q = NOI_MON[x], d = q.dat(k), co = !tt || noi; return <button key={x} role="tab" aria-selected={x === chon} className={`cb ${co ? (d ? 'tot' : d === false ? 'hong' : '') : ''}`} onClick={() => k.moSetup(x)}><span className="t">{q.ten}<small>{q.phu}</small></span><b data-so={q.so} /><span className="tt">{co ? q.chu(k) : 'Chưa nối'}</span></button>; })}</div>
-    <div className="chi-tiet o" key={chon} role="tabpanel" aria-label={m.ten}><h2>{m.ten}</h2>{m.lam(k)}</div>
+    <div className="cam-bien o" role="tablist" aria-label={sl.tabAria}>{MUC_SETUP.map((x) => { const q = NOI_MON[x], d = q.dat(k), co = !tt || noi; return <button key={x} role="tab" aria-selected={x === chon} className={`cb ${co ? (d ? 'tot' : d === false ? 'hong' : '') : ''}`} onClick={() => k.moSetup(x)}><span className="t">{sl.monNames[x]}<small>{q.phu}</small></span><b data-so={q.so} /><span className="tt">{co ? q.chu(k, lang) : sl.notConnected}</span></button>; })}</div>
+    <div className="chi-tiet o" key={chon} role="tabpanel" aria-label={monTitle}><h2>{monTitle}</h2>{detailNode}</div>
   </>;
 }

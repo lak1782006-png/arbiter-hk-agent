@@ -56,8 +56,8 @@ export interface BiosignalBenchmark {
 }
 
 export const REAL_COHORT_BENCHMARKS: Record<string, BiosignalBenchmark> = {
-  'RCHE-N1': {
-    id: 'RCHE-N1',
+  'P-101': {
+    id: 'P-101',
     emgActivationOnLightFlexPct: 92,
     emgPassiveFalsePositivePct: 0,
     gsrStatus: 'Flat/saturated (2760–2811/4095, drift 3–15 counts)',
@@ -67,8 +67,8 @@ export const REAL_COHORT_BENCHMARKS: Record<string, BiosignalBenchmark> = {
     clockLeakAuc: 0.935,
     note: 'Strong EMG signal; good baseline compliance.',
   },
-  'RCHE-N2': {
-    id: 'RCHE-N2',
+  'P-102': {
+    id: 'P-102',
     emgActivationOnLightFlexPct: 52,
     emgPassiveFalsePositivePct: 0,
     gsrStatus: 'Flat/saturated (check strap & S_cal trimpot)',
@@ -78,8 +78,8 @@ export const REAL_COHORT_BENCHMARKS: Record<string, BiosignalBenchmark> = {
     clockLeakAuc: 0.939,
     note: 'Low raw EMG amplitude; HR reacted inversely — illustrates inter-subject variability.',
   },
-  'RCHE-N3': {
-    id: 'RCHE-N3',
+  'P-103': {
+    id: 'P-103',
     emgActivationOnLightFlexPct: 56,
     emgPassiveFalsePositivePct: 8,
     gsrStatus: 'Linear time drift (r = 0.89 with clock)',
@@ -89,8 +89,8 @@ export const REAL_COHORT_BENCHMARKS: Record<string, BiosignalBenchmark> = {
     clockLeakAuc: 0.877,
     note: '21% EMG activation during wrist stretch; slight passive-flexion false alarm.',
   },
-  'RCHE-N5': {
-    id: 'RCHE-N5',
+  'P-104': {
+    id: 'P-104',
     emgActivationOnLightFlexPct: 19,
     emgPassiveFalsePositivePct: 8,
     gsrStatus: 'Flat/drift (r = 0.74 with clock)',
@@ -241,7 +241,7 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
 
 /** Tool 2: Empirical Biosignal Study Lookup */
 export function runBiosignalBenchmarkTool(residentId: string): BiosignalBenchmark {
-  return REAL_COHORT_BENCHMARKS[residentId] ?? REAL_COHORT_BENCHMARKS['RCHE-N1'];
+  return REAL_COHORT_BENCHMARKS[residentId] ?? REAL_COHORT_BENCHMARKS['P-101'];
 }
 
 export interface ActionProposal {

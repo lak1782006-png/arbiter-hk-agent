@@ -57,7 +57,7 @@ function UngDung() {
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
   const [clinicOpen, setClinicOpen] = useState(false);
   const [petVisible, setPetVisible] = useState(true);
-  const [selectedResidentId, setSelectedResidentId] = useState('RCHE-N2');
+  const [selectedResidentId, setSelectedResidentId] = useState('P-102');
   const [drawerOpenTick, setDrawerOpenTick] = useState(0);
 
   const handleIntroDone = useCallback(() => setIntroDone(true), []);

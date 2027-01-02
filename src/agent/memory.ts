@@ -24,7 +24,7 @@ export interface ResidentProfile {
   sessions: SessionEntry[];
 }
 
-const STORAGE_KEY = 'arbiter_hk_memory_v0';
+const STORAGE_KEY = 'arbiter_hk_memory_v2';
 
 const M4_PIN_HOLES = [30, 45, 60, 75, 90, 105];
 
@@ -37,50 +37,50 @@ function clampToPinHole(deg: number): number {
 
 const SEED_PROFILES: ResidentProfile[] = [
   {
-    id: 'RCHE-N1',
-    label: 'RCHE-N1 (Real Study · N1)',
+    id: 'P-101',
+    label: 'Resident #01 · Bed 101',
     cohortTag: 'Strong EMG (92%)',
     emgSensitivityPct: 92,
     notes: 'Consistent voluntary guarding detection. GSR flat in 10/12 baseline test.',
     recommendedPinDeg: 105,
     sessions: [
-      { id: 'n1-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'BINH THUONG', peakAngleDeg: 95, maxExcessA: 0.05, emgRatio: 1.2, pinUsedDeg: 105, nrsReported: 1, caregiverNote: 'Tolerated full passive arc well.' },
-      { id: 'n1-s2', date: '2026-12-18', runLabel: 'Flexion Check', verdict: 'TU GONG', peakAngleDeg: 92, maxExcessA: 0.14, emgRatio: 2.8, pinUsedDeg: 105, nrsReported: 2, caregiverNote: 'Voluntary effort during ascent; no discomfort.' },
+      { id: 'p101-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'BINH THUONG', peakAngleDeg: 95, maxExcessA: 0.05, emgRatio: 1.2, pinUsedDeg: 105, nrsReported: 1, caregiverNote: 'Tolerated full passive arc well.' },
+      { id: 'p101-s2', date: '2026-12-18', runLabel: 'Flexion Check', verdict: 'TU GONG', peakAngleDeg: 92, maxExcessA: 0.14, emgRatio: 2.8, pinUsedDeg: 105, nrsReported: 2, caregiverNote: 'Voluntary effort during ascent; no discomfort.' },
     ],
   },
   {
-    id: 'RCHE-N2',
-    label: 'RCHE-N2 (Real Study · N2)',
+    id: 'P-102',
+    label: 'Resident #02 · Bed 102',
     cohortTag: 'Low EMG · Inv. HR',
     emgSensitivityPct: 52,
     notes: 'HR dropped -10 bpm during stretch; rely primarily on torque-angle curve + caregiver check.',
     recommendedPinDeg: 90,
     sessions: [
-      { id: 'n2-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KEO QUA MUC', peakAngleDeg: 96, maxExcessA: 0.24, emgRatio: 1.7, pinUsedDeg: 105, nrsReported: 5, caregiverNote: 'Stiffness felt past 92°.' },
-      { id: 'n2-s2', date: '2026-12-20', runLabel: 'Assisted Extension', verdict: 'CHUA RO', peakAngleDeg: 94, maxExcessA: 0.19, emgRatio: 2.1, pinUsedDeg: 105, nrsReported: 4, caregiverNote: 'Ambiguous near limit; pause recommended.' },
+      { id: 'p102-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KEO QUA MUC', peakAngleDeg: 96, maxExcessA: 0.24, emgRatio: 1.7, pinUsedDeg: 105, nrsReported: 5, caregiverNote: 'Stiffness felt past 92°.' },
+      { id: 'p102-s2', date: '2026-12-20', runLabel: 'Assisted Extension', verdict: 'CHUA RO', peakAngleDeg: 94, maxExcessA: 0.19, emgRatio: 2.1, pinUsedDeg: 105, nrsReported: 4, caregiverNote: 'Ambiguous near limit; pause recommended.' },
     ],
   },
   {
-    id: 'RCHE-N3',
-    label: 'RCHE-N3 (Real Study · N3)',
+    id: 'P-103',
+    label: 'Resident #03 · Bed 103',
     cohortTag: 'Passive Artifact 8%',
     emgSensitivityPct: 56,
     notes: 'Mild EMG spike during passive flexion (8%); SpO2 dipped to 92% when finger clip loosened.',
     recommendedPinDeg: 90,
     sessions: [
-      { id: 'n3-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KEO QUA MUC', peakAngleDeg: 98, maxExcessA: 0.27, emgRatio: 2.3, pinUsedDeg: 105, nrsReported: 4, caregiverNote: 'Check wrist strap tension before starting.' },
+      { id: 'p103-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KEO QUA MUC', peakAngleDeg: 98, maxExcessA: 0.27, emgRatio: 2.3, pinUsedDeg: 105, nrsReported: 4, caregiverNote: 'Check wrist strap tension before starting.' },
     ],
   },
   {
-    id: 'RCHE-N5',
-    label: 'RCHE-N5 (Real Study · N5)',
+    id: 'P-104',
+    label: 'Resident #04 · Bed 104',
     cohortTag: 'Low EMG (19%)',
     emgSensitivityPct: 19,
     notes: 'Fixed 2× EMG threshold missed light flexing (19%). Cable-tug spikes observed — secure wire tightly.',
     recommendedPinDeg: 75,
     sessions: [
-      { id: 'n5-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KET CO KHI', peakAngleDeg: 82, maxExcessA: 0.31, emgRatio: 1.4, pinUsedDeg: 90, nrsReported: 4, caregiverNote: 'Unexpected resistance around 80°.' },
-      { id: 'n5-s2', date: '2026-12-22', runLabel: 'ROM Re-check', verdict: 'KEO QUA MUC', peakAngleDeg: 84, maxExcessA: 0.22, emgRatio: 1.9, pinUsedDeg: 90, nrsReported: 5, caregiverNote: 'Discomfort cues repeated above 78°.' },
+      { id: 'p104-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KET CO KHI', peakAngleDeg: 82, maxExcessA: 0.31, emgRatio: 1.4, pinUsedDeg: 90, nrsReported: 4, caregiverNote: 'Unexpected resistance around 80°.' },
+      { id: 'p104-s2', date: '2026-12-22', runLabel: 'ROM Re-check', verdict: 'KEO QUA MUC', peakAngleDeg: 84, maxExcessA: 0.22, emgRatio: 1.9, pinUsedDeg: 90, nrsReported: 5, caregiverNote: 'Discomfort cues repeated above 78°.' },
     ],
   },
 ];

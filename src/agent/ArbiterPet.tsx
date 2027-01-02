@@ -180,7 +180,7 @@ export function ArbiterPet({ onOpenLiveVoice, onOpenClinic, lang, hidden = false
   if (hidden) return null;
   const { left, top, dx, dy, ring } = position;
   return (
-    <div ref={root} className="ag-pet-wrap" data-alert={alert} style={touring ? { left, top, bottom: 'auto' } : undefined}>
+    <div ref={root} className="ag-pet-wrap" data-alert={alert} style={touring ? { left, top, right: 'auto', bottom: 'auto' } : undefined}>
       {touring && ring && <div className="ag-pet-spotlight" style={{
         left: ring.left - 6, top: ring.top - 6, width: ring.width + 12, height: ring.height + 12,
       }}/>}

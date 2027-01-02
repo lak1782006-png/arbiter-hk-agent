@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dungKho, kho } from '../nguon/kho.ts';
 import './agent.css';
+import { BoltIcon, MicIcon, SettingsIcon, SpeakerOffIcon, SpeakerOnIcon, StopIcon } from './Icons.tsx';
 import { COPY, LANG_LABELS, type Lang } from './i18n.ts';
 import { setLang, useLang } from './langStore.ts';
 import { appendSessionToResident, loadProfiles, type ResidentProfile } from './memory.ts';
@@ -94,7 +95,7 @@ export function AgentCopilotDrawer({
   const [tab, setTab] = useState<Tab>('copilot');
   const [phase, setPhase] = useState<OperatingPhase>('phase1_shadow');
   const [profiles, setProfiles] = useState<ResidentProfile[]>(() => loadProfiles());
-  const [localResidentId, setLocalResidentId] = useState('RCHE-N2');
+  const [localResidentId, setLocalResidentId] = useState('P-102');
   const residentId = selectedResidentId ?? localResidentId;
   const setResidentId = (id: string) => {
     setLocalResidentId(id);
@@ -341,7 +342,7 @@ export function AgentCopilotDrawer({
           title="Live Voice (Gemini Live style)"
           onClick={() => (onOpenLiveVoice ? onOpenLiveVoice() : void handleVoiceChat())}
         >
-          🎤
+          <MicIcon size={15} />
         </button>
       </div>
     );
@@ -368,7 +369,7 @@ export function AgentCopilotDrawer({
               title="Provider, stage & keys"
               onClick={() => setShowSettings((v) => !v)}
             >
-              ⚙
+              <SettingsIcon size={15} />
             </button>
             <button type="button" className="ag-icon-btn" aria-label="Close" onClick={() => setOpen(false)}>
               ✕
@@ -428,8 +429,8 @@ export function AgentCopilotDrawer({
           </div>
           <div className="ag-pop-row">
             <span className="ag-pop-label">Voice Reply</span>
-            <button type="button" className="ag-btn sm" onClick={() => { if (ttsOn) stopSpeaking(); setTtsOn((v) => !v); }}>
-              {ttsOn ? '🔊 TTS On' : '🔇 TTS Off'}
+            <button type="button" className="ag-btn sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }} onClick={() => { if (ttsOn) stopSpeaking(); setTtsOn((v) => !v); }}>
+              {ttsOn ? <><SpeakerOnIcon size={13} /> TTS On</> : <><SpeakerOffIcon size={13} /> TTS Off</>}
             </button>
           </div>
           {(onTogglePet || onReplayIntro) && (
@@ -474,8 +475,8 @@ export function AgentCopilotDrawer({
                 <div className="ag-card-head">
                   <span className="ag-card-title">{lang === 'zh' ? '語音人機覆核 (HITL)' : lang === 'vi' ? 'Xác nhận nhanh (HITL)' : 'Voice Triage (HITL)'}</span>
                   <div style={{ display: 'inline-flex', gap: 4 }}>
-                    <button type="button" className={`ag-btn sm ${listeningTriage ? 'listening' : ''}`} onClick={() => void handleVoiceTriage()}>
-                      {listeningTriage ? '⏹ Stop' : '🎤 Speak'}
+                    <button type="button" className={`ag-btn sm ${listeningTriage ? 'listening' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={() => void handleVoiceTriage()}>
+                      {listeningTriage ? <><StopIcon size={11} /> Stop</> : <><MicIcon size={12} /> Speak</>}
                     </button>
                     {!alertActive && <button type="button" className="ag-btn sm ghost" onClick={() => setTriageOpen(false)}>Hide</button>}
                   </div>
@@ -518,8 +519,8 @@ export function AgentCopilotDrawer({
             ) : (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span className="ag-meta">{triageSaved ? `HITL merged · NRS ${triageSaved.nrs}/9` : report.mergedAssessment.slice(0, 56) + (report.mergedAssessment.length > 56 ? '…' : '')}</span>
-                <button type="button" className="ag-btn sm ghost" onClick={() => setTriageOpen(true)}>
-                  🎤 {triageSaved ? 'Update' : 'Voice Triage'}
+                <button type="button" className="ag-btn sm ghost" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={() => setTriageOpen(true)}>
+                  <MicIcon size={12} /> {triageSaved ? 'Update' : 'Voice Triage'}
                 </button>
               </div>
             )}
@@ -547,7 +548,7 @@ export function AgentCopilotDrawer({
                         className="ag-trace-toggle"
                         onClick={() => setExpandedTraceId((cur) => (cur === m.id ? null : m.id))}
                       >
-                        ⚡ {m.toolTrace?.length ?? 0} tools · {m.model || m.engineUsed}{m.latencyMs ? ` · ${(m.latencyMs / 1000).toFixed(1)}s` : ''} {expandedTraceId === m.id ? '▴' : '▾'}
+                        <BoltIcon size={11} /> {m.toolTrace?.length ?? 0} tools · {m.model || m.engineUsed}{m.latencyMs ? ` · ${(m.latencyMs / 1000).toFixed(1)}s` : ''} {expandedTraceId === m.id ? '▴' : '▾'}
                       </button>
                       {expandedTraceId === m.id && (
                         <div className="ag-trace-detail">
@@ -677,7 +678,7 @@ export function AgentCopilotDrawer({
             aria-label="Speak"
             onClick={() => void handleVoiceChat()}
           >
-            {listeningChat ? '⏹' : '🎤'}
+            {listeningChat ? <StopIcon size={13} /> : <MicIcon size={15} />}
           </button>
           <input
             type="text"

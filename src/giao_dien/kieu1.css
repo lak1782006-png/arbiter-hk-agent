@@ -42,11 +42,11 @@
   & .so dt { color: var(--mo); } & .so dd { font-size: calc(var(--u)*3); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
   & .so div + div { margin-top: calc(var(--u)*1.1); }
   /* Live: hai số nằm trên cùng, vì khi kẹt thì nét đỏ vọt vào góc phải bên dưới */
-  &[data-man="live"] .so { bottom: auto; top: calc(var(--u)*6.7); display: flex; gap: calc(var(--u)*2.4); } &[data-man="live"] .so div + div { margin-top: 0; min-width: calc(var(--u)*9.5); }      /* bề rộng cố định: số đổi mà chữ bên cạnh không rung */
+  &[data-man="live"] .so { bottom: auto; top: calc(var(--u)*8.4); display: flex; gap: calc(var(--u)*2.4); } &[data-man="live"] .so div + div { margin-top: 0; min-width: calc(var(--u)*9.5); }      /* bề rộng cố định: số đổi mà chữ bên cạnh không rung */
   & .dk.chon { left: var(--l); bottom: calc(var(--u)*2.2); display: flex; gap: calc(var(--u)*1.7); font-size: calc(var(--u)*1.14); }
   & .dk.chon button { color: var(--mo); padding-bottom: calc(var(--u)*.2); border-bottom: calc(var(--u)*.12) solid transparent; } & .dk.chon button:hover { color: var(--muc); }
   & .dk.chon button[aria-current="true"] { color: var(--muc); border-color: currentColor; }
-  & .hocmay { right: calc(var(--u)*5); bottom: calc(var(--u)*2.1); text-align: right; font-size: calc(var(--u)*1.5); font-weight: 500; } & .hocmay b { font-weight: 600; } & .hocmay small { display: block; font-weight: 400; font-size: .74em; color: var(--mo); }
+  & .hocmay { right: 256px; bottom: 20px; text-align: right; font-size: calc(var(--u)*1.28); font-weight: 500; } & .hocmay b { font-weight: 600; } & .hocmay small { display: block; font-weight: 400; font-size: .78em; color: var(--mo); }
 
   & .nhan.do { font-size: calc(var(--u)*1.12*var(--tl, 1)*var(--co, 1)); font-weight: 500; }
   & .nhan.am { font-size: calc(var(--u)*.86); color: var(--mo); } & .nhan.xi, & .nhan.goc { display: none; }

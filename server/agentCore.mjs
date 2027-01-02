@@ -153,7 +153,7 @@ function getToolDefinitions() {
       parameters: {
         type: 'object',
         properties: {
-          residentId: { type: 'string', description: 'Optional anonymized resident ID such as RCHE-N1, RCHE-N2, RCHE-N3, RCHE-N5.' },
+          residentId: { type: 'string', description: 'Optional anonymized resident ID such as P-101, P-102, P-103, P-104.' },
         },
         required: [],
       },
@@ -267,7 +267,7 @@ function executeServerTool(name, args, ctx, collector) {
   } else if (name === 'query_resident_memory') {
     const recPin = Number(telemetry.recommendedPinDeg ?? resident.recommendedPinDeg ?? 90);
     result = {
-      residentId: args?.residentId || resident.id || 'RCHE-N1',
+      residentId: args?.residentId || resident.id || 'P-102',
       cohortTag: resident.cohortTag ?? '',
       emgSensitivityPct: resident.emgSensitivityPct ?? 0,
       sessionCount: Array.isArray(resident.sessions) ? resident.sessions.length : 0,
@@ -717,7 +717,7 @@ export function handleMcpManifest() {
 export function handleAgentHealth() {
   return {
     status: 'ok',
-    version: '3.5.0',
+    version: '3.6.0',
     ref: 'OC-SS-1299',
     team: 'Kore AI',
     harness: HARNESS_META,

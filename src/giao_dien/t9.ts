@@ -1,6 +1,7 @@
 // T9.TS — Lightweight trilingual dictionary (EN / 繁中 / VI) for the final 9-screen Digital Twin.
 // Keeps every data-*, className, and spring selector intact while making EN the crisp HK default.
 import type { Lang } from '../agent/i18n.ts';
+import type { MaMon } from '../canh/so_do_day.ts';
 import type { TinhHuong } from '../luat/co_che.ts';
 import type { Man } from '../nguon/kho.ts';
 
@@ -335,3 +336,569 @@ export const T9 = {
     wiringNote: 'Hình để xem dây, không đúng tỉ lệ.',
   },
 } as const;
+
+export interface WiringMonI18n {
+  name: string;
+  desc: string;
+  note: string;
+  unused?: string;
+  pins: [string, string][];
+}
+
+export interface WiringDict {
+  onSensor: string;
+  onPower: string;
+  plugInto: string;
+  unused: string;
+  chooseAria: string;
+  footer: string;
+  notConnected: string;
+  pcb: { esp: string; actuator: string; fuse: string; estop: string; adapter: string };
+  modules: Record<MaMon, WiringMonI18n>;
+  status: {
+    inaOk: (v: string) => string;
+    inaNo12v: (v: string) => string;
+    inaMissing: string;
+    asOk: string;
+    asState: (s: string) => string;
+    hrOk: (bpm: number) => string;
+    gsrOk: (v: string) => string;
+    gsrMissing: string;
+    emgHint: string;
+    powerOk: (v: string) => string;
+    powerNo12v: string;
+    actUnlocked: string;
+    actLocked: string;
+  };
+}
+
+export const WIRING_I18N: Record<Lang, WiringDict> = {
+  en: {
+    onSensor: 'On sensor',
+    onPower: 'On 12 V rail',
+    plugInto: 'Connect to',
+    unused: 'unused',
+    chooseAria: 'Select module',
+    footer: 'Conceptual wiring view (not to scale).',
+    notConnected: 'Hardware not connected yet — live wire check unavailable.',
+    pcb: { esp: 'ESP32-S3', actuator: 'Actuator', fuse: '3 A Fuse', estop: 'E-Stop', adapter: '12 V Adapter' },
+    modules: {
+      ina: {
+        name: 'INA219',
+        desc: 'Measures linear actuator current. Current rises when the arm resists or jams.',
+        note: 'Placed between E-Stop and BTS7960 — never on actuator output wires. Max rating 3.2 A, so a 3 A fuse is required.',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['SDA', 'GPIO 8'],
+          ['SCL', 'GPIO 9'],
+          ['VIN+', '12 V+, after E-Stop'],
+          ['VIN−', 'BTS7960 B+'],
+        ],
+      },
+      bts: {
+        name: 'BTS7960',
+        desc: 'High-current H-bridge driving actuator extend, retract, and PWM speed.',
+        note: '12 V power connects ONLY to B+ and B− terminals. Never route 12 V to ESP32-S3 pins.',
+        unused: 'R_IS, L_IS',
+        pins: [
+          ['RPWM', 'GPIO 42'],
+          ['LPWM', 'GPIO 41'],
+          ['R_EN', 'GPIO 40'],
+          ['L_EN', 'GPIO 38'],
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['B+', 'INA219 VIN−'],
+          ['B−', '12 V−'],
+          ['M+ M−', 'Actuator leads'],
+        ],
+      },
+      nguon: {
+        name: '12 V Power',
+        desc: 'Adapter, 3 A fuse, and E-Stop button wired in series on the positive 12 V line.',
+        note: 'Pressing E-Stop physically cuts actuator power without relying on ESP32-S3 firmware.',
+        pins: [
+          ['Adapter +', '3 A Fuse'],
+          ['Fuse', 'E-Stop switch'],
+          ['E-Stop', 'INA219 VIN+'],
+          ['Adapter −', 'BTS7960 B−'],
+        ],
+      },
+      as: {
+        name: 'AS5600',
+        desc: 'Measures elbow angle magnetically using a diametric magnet on the hinge axis.',
+        note: 'Center the magnet above the IC as closely as possible without mechanical rubbing.',
+        unused: 'DIR, OUT',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['SDA', 'GPIO 8'],
+          ['SCL', 'GPIO 9'],
+        ],
+      },
+      gsr: {
+        name: 'GSR',
+        desc: 'Tracks skin conductance on fingers. Primary input for the edge discomfort model.',
+        note: 'Supply 3V3 ONLY — do not connect to 5 V. Wear on left index and middle fingers.',
+        unused: 'NC (white)',
+        pins: [
+          ['VCC (red)', '3V3'],
+          ['GND (black)', 'GND'],
+          ['SIG (yellow)', 'GPIO 5'],
+        ],
+      },
+      emg: {
+        name: 'EMG SEN0240',
+        desc: 'Detects voluntary muscle guarding or biceps contraction.',
+        note: 'Unplug the laptop AC charger before attaching EMG electrodes to skin.',
+        pins: [
+          ['+ (red)', '5V'],
+          ['− (black)', 'GND'],
+          ['A (green)', 'GPIO 1'],
+        ],
+      },
+      tim: {
+        name: 'HR SEN0518',
+        desc: 'Reads heart rate and SpO2. Updates roughly every 4 seconds.',
+        note: 'Set the onboard micro-switch to I2C mode.',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['D/T', 'GPIO 8'],
+          ['C/R', 'GPIO 9'],
+        ],
+      },
+    },
+    status: {
+      inaOk: (v) => `INA219 detected · rail voltage ${v} V.`,
+      inaNo12v: (v) => `INA219 detected, but only ${v} V — 12 V rail appears off.`,
+      inaMissing: 'INA219 not detected. Check the 4 small I2C wires.',
+      asOk: 'Reading live elbow angle.',
+      asState: (s) => `AS5600: ${s}.`,
+      hrOk: (bpm) => `Live heart rate: ${bpm} bpm.`,
+      gsrOk: (v) => `Live GSR reading: ${v} µS.`,
+      gsrMissing: 'No GSR reading yet. Attach finger straps.',
+      emgHint: 'Flex briefly and verify the EMG waveform rises on Signals.',
+      powerOk: (v) => `12 V rail active (${v} V).`,
+      powerNo12v: 'No 12 V power detected. Check adapter and E-Stop switch.',
+      actUnlocked: 'Actuator is unlocked.',
+      actLocked: 'Actuator is locked.',
+    },
+  },
+  zh: {
+    onSensor: '感測器腳位',
+    onPower: '12 V 電源路徑',
+    plugInto: '連接至',
+    unused: '留空',
+    chooseAria: '選擇模組',
+    footer: '接線示意圖（非實際比例）。',
+    notConnected: '尚未連接硬體，無法即時檢測接線狀態。',
+    pcb: { esp: 'ESP32-S3', actuator: '推桿', fuse: '3 A 保險絲', estop: '急停開關', adapter: '12 V 變壓器' },
+    modules: {
+      ina: {
+        name: 'INA219',
+        desc: '量測推桿電流。手臂抵抗或機構卡阻時電流會上升。',
+        note: '接於急停開關與 BTS7960 之間，切勿串入推桿輸出線。量程上限 3.2 A，必須加裝 3 A 保險絲。',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['SDA', 'GPIO 8'],
+          ['SCL', 'GPIO 9'],
+          ['VIN+', '12 V 正極（急停後）'],
+          ['VIN−', 'BTS7960 的 B+'],
+        ],
+      },
+      bts: {
+        name: 'BTS7960',
+        desc: '驅動推桿伸出、收回與 PWM 轉速調整。',
+        note: '12 V 電源僅接入 B+ 與 B− 端子，嚴禁觸及 ESP32-S3 腳位。',
+        unused: 'R_IS, L_IS',
+        pins: [
+          ['RPWM', 'GPIO 42'],
+          ['LPWM', 'GPIO 41'],
+          ['R_EN', 'GPIO 40'],
+          ['L_EN', 'GPIO 38'],
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['B+', 'INA219 的 VIN−'],
+          ['B−', '12 V 負極'],
+          ['M+ M−', '推桿兩條引線'],
+        ],
+      },
+      nguon: {
+        name: '12 V 電源',
+        desc: '變壓器、3 A 保險絲與急停開關串聯於 12 V 正極線路。',
+        note: '按下急停開關即可物理切斷推桿電力，無需依賴 ESP32-S3 程式。',
+        pins: [
+          ['變壓器正極', '3 A 保險絲'],
+          ['保險絲', '急停開關'],
+          ['急停開關', 'INA219 的 VIN+'],
+          ['變壓器負極', 'BTS7960 的 B−'],
+        ],
+      },
+      as: {
+        name: 'AS5600',
+        desc: '透過轉軸上的磁鐵非接觸量測手肘角度。',
+        note: '磁鐵須對準晶片中心，盡量貼近但不可磨擦接觸。',
+        unused: 'DIR, OUT',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['SDA', 'GPIO 8'],
+          ['SCL', 'GPIO 9'],
+        ],
+      },
+      gsr: {
+        name: 'GSR 皮電',
+        desc: '量測皮膚電導變化，為邊緣 AI 不適模型的主要輸入。',
+        note: '請接 3V3，勿接 5 V。配戴於左手食指與中指。',
+        unused: 'NC（白線）',
+        pins: [
+          ['VCC（紅）', '3V3'],
+          ['GND（黑）', 'GND'],
+          ['SIG（黃）', 'GPIO 5'],
+        ],
+      },
+      emg: {
+        name: 'EMG SEN0240',
+        desc: '偵測肌肉是否主動發力或緊張保護。',
+        note: '將電極貼於皮膚前，請先拔除筆電充電器。',
+        pins: [
+          ['+（紅）', '5V'],
+          ['−（黑）', 'GND'],
+          ['A（綠）', 'GPIO 1'],
+        ],
+      },
+      tim: {
+        name: '心率 SEN0518',
+        desc: '量測心率與血氧 SpO2，約每 4 秒更新一次。',
+        note: '請將板上的小撥動開關切換至 I2C 模式。',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['D/T', 'GPIO 8'],
+          ['C/R', 'GPIO 9'],
+        ],
+      },
+    },
+    status: {
+      inaOk: (v) => `已偵測 INA219 · 電壓 ${v} V。`,
+      inaNo12v: (v) => `已偵測 INA219，但僅 ${v} V — 12 V 電源可能未開啟。`,
+      inaMissing: '未偵測到 INA219，請檢查 4 條 I2C 細線。',
+      asOk: '正在讀取即時手肘角度。',
+      asState: (s) => `AS5600：${s}。`,
+      hrOk: (bpm) => `即時心率：${bpm} bpm。`,
+      gsrOk: (v) => `即時皮電讀數：${v} µS。`,
+      gsrMissing: '尚無皮電數據，請確認手指貼片是否戴妥。',
+      emgHint: '請輕微屈臂，確認訊號頁的 EMG 波形有上升。',
+      powerOk: (v) => `12 V 電源正常（${v} V）。`,
+      powerNo12v: '尚未偵測到 12 V 電源，請檢查變壓器與急停開關。',
+      actUnlocked: '推桿已解鎖。',
+      actLocked: '推桿已鎖定。',
+    },
+  },
+  vi: {
+    onSensor: 'Trên cảm biến',
+    onPower: 'Trên đường 12 V',
+    plugInto: 'Cắm vào',
+    unused: 'bỏ trống',
+    chooseAria: 'Chọn món',
+    footer: 'Hình để xem dây, không đúng tỉ lệ.',
+    notConnected: 'Chưa nối mạch nên chưa kiểm được dây.',
+    pcb: { esp: 'ESP32-S3', actuator: 'Xi lanh', fuse: 'Cầu chì 3 A', estop: 'Nút dừng', adapter: 'Adapter 12 V' },
+    modules: {
+      ina: {
+        name: 'INA219',
+        desc: 'Đo dòng điện của xi lanh. Tay chống lại hoặc khung bị kẹt thì dòng tăng.',
+        note: 'Nằm giữa nút dừng và BTS7960. Không gắn vào hai dây đi ra xi lanh. INA219 chỉ đo được tới 3,2 A nên phải có cầu chì 3 A.',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['SDA', 'chân 8'],
+          ['SCL', 'chân 9'],
+          ['VIN+', 'dương 12 V, sau nút dừng'],
+          ['VIN−', 'B+ của BTS7960'],
+        ],
+      },
+      bts: {
+        name: 'BTS7960',
+        desc: 'Cấp điện cho xi lanh thò ra, rút vào, nhanh hay chậm.',
+        note: 'Dây 12 V chỉ vào cọc B+ B−. Không được chạm vào ESP32.',
+        unused: 'R_IS, L_IS',
+        pins: [
+          ['RPWM', 'chân 42'],
+          ['LPWM', 'chân 41'],
+          ['R_EN', 'chân 40'],
+          ['L_EN', 'chân 38'],
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['B+', 'VIN− của INA219'],
+          ['B−', 'âm 12 V'],
+          ['M+ M−', 'hai dây xi lanh'],
+        ],
+      },
+      nguon: {
+        name: 'Nguồn 12 V',
+        desc: 'Adapter, cầu chì 3 A và nút dừng nối thành một hàng trên dây dương.',
+        note: 'Bấm nút dừng là xi lanh mất điện thật, không cần qua ESP32.',
+        pins: [
+          ['Dương adapter', 'cầu chì 3 A'],
+          ['Cầu chì', 'nút dừng'],
+          ['Nút dừng', 'VIN+ của INA219'],
+          ['Âm adapter', 'B− của BTS7960'],
+        ],
+      },
+      as: {
+        name: 'AS5600',
+        desc: 'Đo góc khuỷu bằng nam châm gắn trên trục.',
+        note: 'Nam châm phải nằm đúng giữa chip và thật sát mà không chạm.',
+        unused: 'DIR, OUT',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['SDA', 'chân 8'],
+          ['SCL', 'chân 9'],
+        ],
+      },
+      gsr: {
+        name: 'GSR',
+        desc: 'Đo độ ẩm của da. Đây là số đưa vào học máy.',
+        note: 'Cắm 3V3, không cắm 5V. Đeo ở ngón trỏ và ngón giữa tay trái.',
+        unused: 'NC trắng',
+        pins: [
+          ['VCC đỏ', '3V3'],
+          ['GND đen', 'GND'],
+          ['SIG vàng', 'chân 5'],
+        ],
+      },
+      emg: {
+        name: 'EMG SEN0240',
+        desc: 'Đo cơ có gồng hay không.',
+        note: 'Rút sạc laptop trước khi dán điện cực lên da.',
+        pins: [
+          ['+ đỏ', '5V'],
+          ['− đen', 'GND'],
+          ['A xanh', 'chân 1'],
+        ],
+      },
+      tim: {
+        name: 'Nhịp tim SEN0518',
+        desc: 'Đo nhịp tim và SpO2. Cứ 4 giây có một số mới.',
+        note: 'Gạt công tắc nhỏ trên mạch sang I2C.',
+        pins: [
+          ['VCC', '3V3'],
+          ['GND', 'GND'],
+          ['D/T', 'chân 8'],
+          ['C/R', 'chân 9'],
+        ],
+      },
+    },
+    status: {
+      inaOk: (v) => `Mạch đang đọc được INA219, điện áp ${v} V.`,
+      inaNo12v: (v) => `Mạch thấy INA219, nhưng mới có ${v} V: chưa có điện 12 V.`,
+      inaMissing: 'Mạch không thấy INA219. Xem lại 4 dây nhỏ.',
+      asOk: 'Mạch đang đọc được góc.',
+      asState: (s) => `AS5600: ${s}.`,
+      hrOk: (bpm) => `Đang đọc được nhịp tim ${bpm}.`,
+      gsrOk: (v) => `Đang đọc được ${v} µS.`,
+      gsrMissing: 'Chưa có số GSR. Đeo vào ngón tay.',
+      emgHint: 'Gồng tay thử, xem sóng EMG ở màn Signals có phồng lên không.',
+      powerOk: (v) => `Đang có điện ${v} V.`,
+      powerNo12v: 'Chưa có điện 12 V. Xem lại adapter và công tắc ổ điện.',
+      actUnlocked: 'Xi lanh đang mở khóa.',
+      actLocked: 'Xi lanh đang khóa.',
+    },
+  },
+};
+
+export interface SetupLabels {
+  connect: string;
+  disconnect: string;
+  disconnectRetry: string;
+  connecting: string;
+  reconnect: string;
+  useSim: string;
+  noSerial: string;
+  rxPrefix: string;
+  rxSuffix: string;
+  notConnected: string;
+  steps: [string, string, string, string];
+  tabAria: string;
+  monNames: Record<'nguon' | 'xilanh' | 'goc' | 'gsr' | 'emg' | 'tim', string>;
+  monStatus: {
+    waiting: string;
+    noIna: string;
+    good: string;
+    no12v: string;
+    unlocked: string;
+    locked: string;
+    armStalled: string;
+    oldFw: string;
+    unmeasured: string;
+    noisy: string;
+    saturated: string;
+    noisyNeedRec: string;
+    restLabel: (n: string) => string;
+    noRest: string;
+    searching: string;
+    searchingSec: (s: number) => string;
+    noSensor: string;
+    noMagnet: string;
+    weakMag: string;
+    strongMag: string;
+    lostAngle: (p: string) => string;
+  };
+}
+
+export const SETUP_I18N: Record<Lang, SetupLabels> = {
+  en: {
+    connect: 'Connect ESP32-S3',
+    disconnect: 'Disconnect',
+    disconnectRetry: 'Disconnect & retry',
+    connecting: 'Connecting…',
+    reconnect: 'Reconnect',
+    useSim: 'Use simulation',
+    noSerial: 'This browser does not support Web Serial USB. Please open in Chrome or Edge.',
+    rxPrefix: 'Receiving',
+    rxSuffix: 'lines/s. Board log:',
+    notConnected: 'Disconnected',
+    steps: [
+      'Unplug laptop charger if EMG electrodes are attached to skin.',
+      'Close Arduino Serial Monitor.',
+      'Plug ESP32-S3 (firmware 02d) via USB cable.',
+      'Click Connect ESP32-S3 and select the USB / COM port.',
+    ],
+    tabAria: 'Sensors & actuators',
+    monNames: {
+      nguon: '12 V Power',
+      xilanh: 'Actuator',
+      goc: 'Angle',
+      gsr: 'GSR Skin',
+      emg: 'EMG Muscle',
+      tim: 'Heart Rate',
+    },
+    monStatus: {
+      waiting: 'Waiting',
+      noIna: 'INA219 missing',
+      good: 'OK',
+      no12v: 'No 12 V',
+      unlocked: 'Unlocked',
+      locked: 'Locked',
+      armStalled: 'Arm stalled',
+      oldFw: 'Old firmware',
+      unmeasured: 'Travel unset',
+      noisy: 'High noise',
+      saturated: 'Saturated',
+      noisyNeedRec: 'Noisy — recalibrate',
+      restLabel: (n) => `Rest ${n}`,
+      noRest: 'Rest unset',
+      searching: 'Searching HR',
+      searchingSec: (s) => `Searching, ${s} s`,
+      noSensor: 'Sensor missing',
+      noMagnet: 'Magnet missing',
+      weakMag: 'Weak magnet',
+      strongMag: 'Magnet too strong',
+      lostAngle: (p) => `Dropped ${p}%`,
+    },
+  },
+  zh: {
+    connect: '連接 ESP32-S3',
+    disconnect: '中斷連線',
+    disconnectRetry: '中斷並重試',
+    connecting: '連線中…',
+    reconnect: '重新連接',
+    useSim: '使用模擬模式',
+    noSerial: '此瀏覽器不支援 Web Serial USB，請改用 Chrome 或 Edge。',
+    rxPrefix: '已接收',
+    rxSuffix: '行/秒。裝置訊息：',
+    notConnected: '未連接',
+    steps: [
+      '若皮膚貼有 EMG 電極，請先拔除筆電充電器。',
+      '關閉 Serial Monitor 視窗。',
+      '以 USB 線連接已燒錄 02d 韌體的 ESP32-S3。',
+      '點擊「連接 ESP32-S3」，選擇 USB 或 COM 連接埠。',
+    ],
+    tabAria: '感測器與執行器',
+    monNames: {
+      nguon: '12 V 電源',
+      xilanh: '推桿',
+      goc: '角度',
+      gsr: 'GSR 皮電',
+      emg: 'EMG 肌電',
+      tim: '心率',
+    },
+    monStatus: {
+      waiting: '等待中',
+      noIna: '未偵測 INA219',
+      good: '正常',
+      no12v: '無 12 V',
+      unlocked: '已解鎖',
+      locked: '已鎖定',
+      armStalled: '機構靜止',
+      oldFw: '舊版韌體',
+      unmeasured: '尚未量測行程',
+      noisy: '雜訊過大',
+      saturated: '訊號飽和',
+      noisyNeedRec: '有雜訊，請重記',
+      restLabel: (n) => `靜息 ${n}`,
+      noRest: '未設靜息基準',
+      searching: '搜尋心率中',
+      searchingSec: (s) => `搜尋中 ${s} 秒`,
+      noSensor: '未偵測感測器',
+      noMagnet: '未偵測磁鐵',
+      weakMag: '磁場偏弱',
+      strongMag: '磁場過強',
+      lostAngle: (p) => `遺失 ${p}%`,
+    },
+  },
+  vi: {
+    connect: 'Nối mạch',
+    disconnect: 'Ngắt mạch',
+    disconnectRetry: 'Ngắt, thử lại',
+    connecting: 'Đang nối',
+    reconnect: 'Nối lại',
+    useSim: 'Dùng mô phỏng',
+    noSerial: 'Trình duyệt này không đọc được cáp USB. Hãy mở bằng Chrome hoặc Edge.',
+    rxPrefix: 'Đang nhận',
+    rxSuffix: 'dòng mỗi giây. Mạch báo:',
+    notConnected: 'Chưa nối',
+    steps: [
+      'Rút sạc laptop nếu đang dán EMG lên da.',
+      'Đóng Serial Monitor.',
+      'Cắm cáp USB vào ESP32-S3 đã nạp bản 02d mới.',
+      'Bấm Nối mạch, chọn dòng có chữ USB hoặc COM.',
+    ],
+    tabAria: 'Từng cảm biến',
+    monNames: {
+      nguon: 'Nguồn 12 V',
+      xilanh: 'Xi lanh',
+      goc: 'Góc',
+      gsr: 'Da',
+      emg: 'Cơ',
+      tim: 'Nhịp tim',
+    },
+    monStatus: {
+      waiting: 'Đang chờ',
+      noIna: 'Không thấy INA219',
+      good: 'Tốt',
+      no12v: 'Chưa có 12 V',
+      unlocked: 'Đã mở khóa',
+      locked: 'Đang khóa',
+      armStalled: 'Khung đứng yên',
+      oldFw: 'Bản cũ, chưa đo được',
+      unmeasured: 'Chưa đo hành trình',
+      noisy: 'Nhiễu lớn quá',
+      saturated: 'Nhiễu tràn hết',
+      noisyNeedRec: 'Có nhiễu, cần ghi lại',
+      restLabel: (n) => `Lúc nghỉ ${n}`,
+      noRest: 'Chưa ghi lúc nghỉ',
+      searching: 'Đang tìm nhịp',
+      searchingSec: (s) => `Tìm nhịp, ${s} giây`,
+      noSensor: 'Không thấy cảm biến',
+      noMagnet: 'Mất nam châm',
+      weakMag: 'Nam châm yếu',
+      strongMag: 'Nam châm mạnh quá',
+      lostAngle: (p) => `Mất ${p} % số góc`,
+    },
+  },
+};
