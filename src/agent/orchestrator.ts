@@ -173,6 +173,21 @@ function resolveMergedAssessment(
         ? `Kết luận gộp: Dây đai đang cấn da (NRS ${triage.nrs}/9). Tạm dừng và chỉnh lại dây Velcro trước khi tiếp tục.`
         : `Fused finding: Strap pinching/friction reported (NRS ${triage.nrs}/9). Pause and readjust Velcro cuffs before resuming.`;
   }
+  // Safety precedence: mechanical stall or over-extension ALWAYS outranks reassuring low-NRS effort.
+  if (physics.verdict === 'KET CO KHI') {
+    return lang === 'zh'
+      ? `安全優先：偵測到機械卡阻（NRS ${triage.nrs}/9）。即使目前不適感不高，仍請先檢查機構與限位再繼續。`
+      : lang === 'vi'
+        ? `Ưu tiên an toàn: Phát hiện kẹt cơ khí (NRS ${triage.nrs}/9). Dù chưa thấy khó chịu nhiều, vẫn cần kiểm tra khung và giới hạn trước khi chạy tiếp.`
+        : `Safety first: Mechanical stall detected (NRS ${triage.nrs}/9). Even with low reported discomfort, inspect the frame and limits before resuming.`;
+  }
+  if (physics.verdict === 'KEO QUA MUC') {
+    return lang === 'zh'
+      ? `安全優先：偵測到過度拉伸（NRS ${triage.nrs}/9）。即使目前不適感較低，仍建議檢查 ROM 上限與限位銷。`
+      : lang === 'vi'
+        ? `Ưu tiên an toàn: Đã vượt tầm kéo an toàn (NRS ${triage.nrs}/9). Dù chưa khó chịu nhiều, vẫn nên kiểm tra giới hạn ROM và chốt M4.`
+        : `Safety first: Over-extension detected (NRS ${triage.nrs}/9). Even with low reported discomfort, review the ROM limit and M4 pin before resuming.`;
+  }
   if (triage.voluntaryTension === 'yes' && triage.nrs <= 3) {
     return lang === 'zh'
       ? `融合判斷：屬安全主動發力（${baseLabel} + 照顧者確認主動用力，NRS ${triage.nrs}/9）。可繼續觀察。`
@@ -180,7 +195,7 @@ function resolveMergedAssessment(
         ? `Kết luận gộp: Chủ động gồng hợp tác an toàn (NRS ${triage.nrs}/9). Tiếp tục theo dõi.`
         : `Fused finding: Safe voluntary effort (${baseLabel} + caregiver confirmed tension, NRS ${triage.nrs}/9). Safe to monitor.`;
   }
-  if (triage.nrs >= 4 || physics.verdict === 'KEO QUA MUC' || physics.verdict === 'KET CO KHI') {
+  if (triage.nrs >= 4) {
     return lang === 'zh'
       ? `融合判斷：存在明顯不適跡象（NRS ${triage.nrs}/9），建議減慢速度、暫停或下調機械限位銷。`
       : lang === 'vi'

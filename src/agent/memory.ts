@@ -12,6 +12,8 @@ export interface SessionEntry {
   pinUsedDeg: number;
   nrsReported: number | null;
   caregiverNote: string;
+  needsReview?: boolean;
+  isSimulated?: boolean;
 }
 
 export interface ResidentProfile {
@@ -21,10 +23,11 @@ export interface ResidentProfile {
   emgSensitivityPct: number;
   notes: string;
   recommendedPinDeg: number;
+  needsReviewReason?: string;
   sessions: SessionEntry[];
 }
 
-const STORAGE_KEY = 'arbiter_hk_memory_v2';
+const STORAGE_KEY = 'arbiter_hk_memory_v3';
 
 const M4_PIN_HOLES = [30, 45, 60, 75, 90, 105];
 
@@ -55,9 +58,10 @@ const SEED_PROFILES: ResidentProfile[] = [
     emgSensitivityPct: 52,
     notes: 'HR dropped -10 bpm during stretch; rely primarily on torque-angle curve + caregiver check.',
     recommendedPinDeg: 90,
+    needsReviewReason: 'Last session reported stiffness past 92° (NRS 5) — check Velcro strap fit & ROM limit before starting.',
     sessions: [
-      { id: 'p102-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KEO QUA MUC', peakAngleDeg: 96, maxExcessA: 0.24, emgRatio: 1.7, pinUsedDeg: 105, nrsReported: 5, caregiverNote: 'Stiffness felt past 92°.' },
-      { id: 'p102-s2', date: '2026-12-20', runLabel: 'Assisted Extension', verdict: 'CHUA RO', peakAngleDeg: 94, maxExcessA: 0.19, emgRatio: 2.1, pinUsedDeg: 105, nrsReported: 4, caregiverNote: 'Ambiguous near limit; pause recommended.' },
+      { id: 'p102-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KEO QUA MUC', peakAngleDeg: 96, maxExcessA: 0.24, emgRatio: 1.7, pinUsedDeg: 105, nrsReported: 5, caregiverNote: 'Stiffness felt past 92°.', needsReview: true },
+      { id: 'p102-s2', date: '2026-12-20', runLabel: 'Assisted Extension', verdict: 'CHUA RO', peakAngleDeg: 94, maxExcessA: 0.19, emgRatio: 2.1, pinUsedDeg: 105, nrsReported: 4, caregiverNote: 'Ambiguous near limit; pause recommended.', needsReview: true },
     ],
   },
   {
@@ -78,9 +82,10 @@ const SEED_PROFILES: ResidentProfile[] = [
     emgSensitivityPct: 19,
     notes: 'Fixed 2× EMG threshold missed light flexing (19%). Cable-tug spikes observed — secure wire tightly.',
     recommendedPinDeg: 75,
+    needsReviewReason: 'Unexpected resistance near 80° — check cable routing and 75° M4 pin hole.',
     sessions: [
-      { id: 'p104-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KET CO KHI', peakAngleDeg: 82, maxExcessA: 0.31, emgRatio: 1.4, pinUsedDeg: 90, nrsReported: 4, caregiverNote: 'Unexpected resistance around 80°.' },
-      { id: 'p104-s2', date: '2026-12-22', runLabel: 'ROM Re-check', verdict: 'KEO QUA MUC', peakAngleDeg: 84, maxExcessA: 0.22, emgRatio: 1.9, pinUsedDeg: 90, nrsReported: 5, caregiverNote: 'Discomfort cues repeated above 78°.' },
+      { id: 'p104-s1', date: '2026-12-10', runLabel: '7-Phase Real Pilot', verdict: 'KET CO KHI', peakAngleDeg: 82, maxExcessA: 0.31, emgRatio: 1.4, pinUsedDeg: 90, nrsReported: 4, caregiverNote: 'Unexpected resistance around 80°.', needsReview: true },
+      { id: 'p104-s2', date: '2026-12-22', runLabel: 'ROM Re-check', verdict: 'KEO QUA MUC', peakAngleDeg: 84, maxExcessA: 0.22, emgRatio: 1.9, pinUsedDeg: 90, nrsReported: 5, caregiverNote: 'Discomfort cues repeated above 78°.', needsReview: true },
     ],
   },
 ];
@@ -132,20 +137,53 @@ export function saveProfiles(profiles: ResidentProfile[]): void {
   }
 }
 
+export function setResidentReviewFlag(
+  profiles: ResidentProfile[],
+  residentId: string,
+  needsReview: boolean,
+  reason?: string,
+): ResidentProfile[] {
+  const next = profiles.map((p) => {
+    if (p.id !== residentId) return p;
+    if (!needsReview) {
+      return { ...p, needsReviewReason: undefined };
+    }
+    return {
+      ...p,
+      needsReviewReason: reason ?? p.needsReviewReason ?? 'Caregiver flagged this resident for review before the next session.',
+    };
+  });
+  saveProfiles(next);
+  return next;
+}
+
 export function appendSessionToResident(
   profiles: ResidentProfile[],
   residentId: string,
-  entry: Omit<SessionEntry, 'id' | 'date'>,
+  entry: Omit<SessionEntry, 'id' | 'date'> & { reviewReason?: string },
 ): ResidentProfile[] {
-  const today = new Date().toISOString().slice(0, 10);
+  const nowMs = Date.now();
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const { reviewReason, ...sessionData } = entry;
   const next = profiles.map((p) => {
     if (p.id !== residentId) return p;
+    const prev = p.sessions[0];
+    // Deduplicate identical consecutive saves within 60 seconds
+    if (prev && prev.runLabel === sessionData.runLabel && prev.verdict === sessionData.verdict && prev.nrsReported === sessionData.nrsReported) {
+      const tsPart = Number(prev.id.split('-').pop());
+      if (Number.isFinite(tsPart) && nowMs - tsPart < 60_000) {
+        return p;
+      }
+    }
     const updatedSessions: SessionEntry[] = [
-      { ...entry, id: `${residentId}-${Date.now()}`, date: today },
+      { ...sessionData, id: `${residentId}-${nowMs}`, date: today },
       ...p.sessions,
     ].slice(0, 12);
     const rec = computeRecommendedPin(updatedSessions, p.recommendedPinDeg);
-    return { ...p, sessions: updatedSessions, recommendedPinDeg: rec.pinDeg };
+    const needsReviewReason = sessionData.needsReview
+      ? (reviewReason || `${sessionData.caregiverNote || 'Check strap fit and comfort before next session.'}`)
+      : p.needsReviewReason;
+    return { ...p, sessions: updatedSessions, recommendedPinDeg: rec.pinDeg, needsReviewReason };
   });
   saveProfiles(next);
   return next;

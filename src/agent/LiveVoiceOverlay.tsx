@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { dungKho, kho } from '../nguon/kho.ts';
 import type { Lang } from './i18n.ts';
 import { MicIcon } from './Icons.tsx';
-import { loadProfiles } from './memory.ts';
-import { runMultiAgentPipeline, sendAgentChatTurn, type AgentChatMessage } from './orchestrator.ts';
+import type { ResidentProfile } from './memory.ts';
+import { runMultiAgentPipeline, sendAgentChatTurn, type AgentChatMessage, type TriageInput } from './orchestrator.ts';
+import type { OperatingPhase } from './tools.ts';
 import { playGeminiTts, requestMicPermission, startSpeechRecognition, stopSpeaking } from './voice.ts';
 
 type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking';
@@ -46,12 +47,16 @@ export function LiveVoiceOverlay({
   open,
   onClose,
   lang,
-  residentId,
+  resident,
+  triageSaved,
+  operatingPhase,
 }: {
   open: boolean;
   onClose: () => void;
   lang: Lang;
-  residentId: string;
+  resident: ResidentProfile;
+  triageSaved: TriageInput | null;
+  operatingPhase: OperatingPhase;
 }): ReactNode {
   const k = dungKho();
   const tx = COPY_LIVE[lang];
@@ -165,9 +170,7 @@ export function LiveVoiceOverlay({
     if (!clean || !openRef.current) return;
     setState('thinking');
     setErrorMsg('');
-    const profiles = loadProfiles();
-    const resident = profiles.find((p) => p.id === residentId) ?? profiles[0];
-    const report = runMultiAgentPipeline(kho, resident, 'phase1_shadow', null, lang);
+    const report = runMultiAgentPipeline(kho, resident, operatingPhase, triageSaved, lang);
     const userMsg: AgentChatMessage = {
       id: `vu-${Date.now()}`,
       role: 'user',
@@ -182,7 +185,7 @@ export function LiveVoiceOverlay({
       k: kho,
       report,
       resident,
-      operatingPhase: 'phase1_shadow',
+      operatingPhase,
       lang,
       history: nextHist,
       provider: { mode: 'auto' },

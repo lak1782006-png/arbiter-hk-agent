@@ -717,7 +717,7 @@ export function handleMcpManifest() {
 export function handleAgentHealth() {
   return {
     status: 'ok',
-    version: '3.6.0',
+    version: '4.0.0',
     ref: 'OC-SS-1299',
     team: 'Kore AI',
     harness: HARNESS_META,
@@ -775,7 +775,7 @@ export async function handleAgentTts(payload) {
 
   const lang = body.lang === 'zh' || body.lang === 'vi' ? body.lang : 'en';
   const langCode = lang === 'zh' ? 'zh-HK' : lang === 'vi' ? 'vi-VN' : 'en-US';
-  const voice = String(body.voice || 'Aoede');
+  const voice = String(body.voice || process.env.GEMINI_CLONED_VOICE_ID || 'Aoede');
   const candidates = [
     process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts',
     'gemini-3.8-flash-tts',

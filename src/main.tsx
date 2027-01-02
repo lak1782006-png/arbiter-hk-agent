@@ -1,5 +1,5 @@
 // MAIN.TSX — Final 9-screen Digital Twin + ARBITER v3.5 (Intro, Bot Pet Guide, Live Voice, Clinic Console & Agent Drawer).
-import { StrictMode, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { StrictMode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
@@ -13,11 +13,15 @@ import { ClinicModal } from './agent/ClinicModal.tsx';
 import { IntroSplash } from './agent/IntroSplash.tsx';
 import { LiveVoiceOverlay } from './agent/LiveVoiceOverlay.tsx';
 import { useLang } from './agent/langStore.ts';
+import { appendSessionToResident, loadProfiles, setResidentReviewFlag, type ResidentProfile } from './agent/memory.ts';
+import { runMultiAgentPipeline, type TriageInput } from './agent/orchestrator.ts';
+import { EvidenceReplayBanner, ProactiveAgentCard, detectActiveIncident } from './agent/ProactiveAgentCard.tsx';
+import { jumpTo3DReplayTool, type OperatingPhase } from './agent/tools.ts';
 import { Canh } from './canh/canh.ts';
 import { dangKhoa } from './giao_dien/CacMan.tsx';
 import { CauVeThu, LopChu } from './giao_dien/LopChu.tsx';
 import { NoiChu } from './giao_dien/noi_chu.ts';
-import { CAC_MAN, dungKho, kho } from './nguon/kho.ts';
+import { CAC_MAN, dungKho, kho, type Man } from './nguon/kho.ts';
 
 const canvas = document.createElement('canvas');
 canvas.id = 'canh';
@@ -56,9 +60,31 @@ function UngDung() {
   const [introDone, setIntroDone] = useState(false);
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
   const [clinicOpen, setClinicOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [petVisible, setPetVisible] = useState(true);
+  const [profiles, setProfiles] = useState<ResidentProfile[]>(() => loadProfiles());
   const [selectedResidentId, setSelectedResidentId] = useState('P-102');
+  const [triageSaved, setTriageSaved] = useState<TriageInput | null>(null);
+  const [operatingPhase, setOperatingPhase] = useState<OperatingPhase>('phase1_shadow');
+  const [dismissedRecallId, setDismissedRecallId] = useState<string | null>(null);
+  const [replayReturn, setReplayReturn] = useState<{ man: Man; xemCachTinh: boolean; timeSec: number; explanation: string } | null>(null);
+  const [proactiveOpenTick, setProactiveOpenTick] = useState(0);
   const [drawerOpenTick, setDrawerOpenTick] = useState(0);
+
+  const activeResident = profiles.find((p) => p.id === selectedResidentId) ?? profiles[0];
+  const report = useMemo(
+    () => runMultiAgentPipeline(k, activeResident, operatingPhase, triageSaved, lang),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [k.luot.ma, k.ket_luan, k.trang_thai, k.bc, k.ts.ht, k.sl.tt.ly_do, k.sl.tt.bot, k.sl.cuoi?.kho_chiu, k.co_nhiet, k.thieu, k.nguon, activeResident, operatingPhase, triageSaved, lang],
+  );
+  const incident = detectActiveIncident(k);
+  const recallActive = Boolean(activeResident.needsReviewReason && dismissedRecallId !== activeResident.id);
+
+  const selectResident = useCallback((id: string) => {
+    setSelectedResidentId(id);
+    setTriageSaved(null);
+    setDismissedRecallId(null);
+  }, []);
 
   const handleIntroDone = useCallback(() => setIntroDone(true), []);
 
@@ -92,7 +118,14 @@ function UngDung() {
 
       <AgentCopilotDrawer
         selectedResidentId={selectedResidentId}
-        onSelectResident={setSelectedResidentId}
+        onSelectResident={selectResident}
+        profiles={profiles}
+        onUpdateProfiles={setProfiles}
+        triageSaved={triageSaved}
+        onConfirmTriage={setTriageSaved}
+        operatingPhase={operatingPhase}
+        onChangePhase={setOperatingPhase}
+        onOpenChange={setDrawerOpen}
         onOpenLiveVoice={() => setLiveVoiceOpen(true)}
         onReplayIntro={() => {
           setIntroDone(false);
@@ -102,6 +135,64 @@ function UngDung() {
         onTogglePet={() => setPetVisible((v) => !v)}
         externalOpenRequest={drawerOpenTick}
       />
+
+      {introDone && (
+        <ProactiveAgentCard
+          k={k}
+          lang={lang}
+          resident={activeResident}
+          report={report}
+          incident={incident}
+          recallActive={recallActive}
+          openRequest={proactiveOpenTick}
+          suppressed={liveVoiceOpen || clinicOpen || drawerOpen || Boolean(replayReturn)}
+          onResolveRecall={(keepFlag) => {
+            setDismissedRecallId(activeResident.id);
+            if (!keepFlag) {
+              setProfiles((cur) => setResidentReviewFlag(cur, activeResident.id, false));
+            }
+          }}
+          onConfirmTriage={(t) => setTriageSaved(t)}
+          onSaveHandover={({ note, needsReview, isSimulated, reviewReason }) => {
+            setProfiles((cur) =>
+              appendSessionToResident(cur, activeResident.id, {
+                runLabel: k.luot.ten,
+                verdict: report.physics.verdict,
+                peakAngleDeg: report.physics.angleDeg ?? Math.round(k.nay.goc || 0),
+                maxExcessA: report.physics.excessCurrentA ?? 0,
+                emgRatio: report.physics.emgRatio ?? 1,
+                pinUsedDeg: report.physics.hardwarePinDeg,
+                nrsReported: triageSaved?.nrs ?? null,
+                caregiverNote: note,
+                needsReview,
+                isSimulated,
+                reviewReason,
+              }),
+            );
+          }}
+          onShow3DEvidence={(timeSec, explanation) => {
+            setReplayReturn({ man: k.man, xemCachTinh: k.xem_cach_tinh, timeSec, explanation });
+            noi.nhoCho();
+            jumpTo3DReplayTool(kho, timeSec);
+          }}
+        />
+      )}
+
+      {replayReturn && !clinicOpen && !liveVoiceOpen && (
+        <EvidenceReplayBanner
+          lang={lang}
+          timeSec={replayReturn.timeSec}
+          explanation={replayReturn.explanation}
+          onReturn={() => {
+            noi.nhoCho();
+            kho.doiMan(replayReturn.man);
+            kho.xem_cach_tinh = replayReturn.xemCachTinh;
+            kho.bao();
+            setReplayReturn(null);
+            setProactiveOpenTick((n) => n + 1);
+          }}
+        />
+      )}
 
       {introDone && !liveVoiceOpen && !clinicOpen && (
         <ArbiterPet
@@ -118,15 +209,18 @@ function UngDung() {
         open={liveVoiceOpen}
         onClose={() => setLiveVoiceOpen(false)}
         lang={lang}
-        residentId={selectedResidentId}
+        resident={activeResident}
+        triageSaved={triageSaved}
+        operatingPhase={operatingPhase}
       />
 
       <ClinicModal
         open={clinicOpen}
         onClose={() => setClinicOpen(false)}
         lang={lang}
+        profiles={profiles}
         onSelectResident={(id) => {
-          setSelectedResidentId(id);
+          selectResident(id);
           noi.nhoCho();
           kho.doiMan('ai');
           kho.xem_cach_tinh = false;
@@ -146,7 +240,7 @@ const isEditingOrInDrawer = (target: EventTarget | null): boolean => {
   if (!el) return false;
   if (el.isContentEditable) return true;
   if (el.matches?.('input, select, textarea')) return true;
-  return Boolean(el.closest?.('.ag-drawer, .ag-dock, .ag-live-voice, .ag-clinic-modal, .ag-pet-wrap, .ag-intro, [contenteditable="true"]'));
+  return Boolean(el.closest?.('.ag-drawer, .ag-dock, .ag-live-voice, .ag-clinic-modal, .ag-pet-wrap, .ag-proactive-card, .ag-evidence-bar, .ag-intro, [contenteditable="true"]'));
 };
 
 // Keyboard shortcuts: Escape ALWAYS triggers emergency stop; arrow keyup ALWAYS releases.

@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { STATE_LABELS, type Lang } from './i18n.ts';
-import { loadProfiles, type ResidentProfile } from './memory.ts';
+import type { ResidentProfile } from './memory.ts';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   lang: Lang;
+  profiles: ResidentProfile[];
   onSelectResident: (id: string) => void;
 }
 
@@ -14,6 +15,7 @@ const labels = {
   en: {
     title: 'ARBITER Clinic · HK RCHE Shift Console', privacy: 'Zero-Camera · HK PDPO Cap. 486',
     print: 'Print Handover', close: 'Close', grid: 'Resident shift grid', peak: 'Peak', pin: 'Recommended pin',
+    review: 'Needs review',
     twin: 'Open Live Twin →', value: 'Commercial value & HK deployment',
     metrics: [
       ['< US$200', 'Edge Kit BOM', 'vs US$10k+ clinic robots'],
@@ -26,6 +28,7 @@ const labels = {
   zh: {
     title: 'ARBITER Clinic · 香港安老院舍交更台', privacy: '零鏡頭 · 香港私隱條例第 486 章',
     print: '列印交更表', close: '關閉', grid: '院友交更概覽', peak: '峰值', pin: '建議限位銷',
+    review: '需覆檢',
     twin: '開啟即時數碼分身 →', value: '商業價值與香港部署',
     metrics: [
       ['< US$200', '邊緣套件物料成本', '臨床機械人逾一萬美元'],
@@ -38,6 +41,7 @@ const labels = {
   vi: {
     title: 'ARBITER Clinic · Bảng trực RCHE Hồng Kông', privacy: 'Không camera · HK PDPO Ch. 486',
     print: 'In bàn giao', close: 'Đóng', grid: 'Cư dân trong ca trực', peak: 'Góc đỉnh', pin: 'Chốt đề xuất',
+    review: 'Cần kiểm tra',
     twin: 'Mở bản sao trực tiếp →', value: 'Giá trị thương mại và triển khai tại Hồng Kông',
     metrics: [
       ['< US$200', 'Vật tư bộ xử lý biên', 'Robot phòng khám từ 10.000 USD'],
@@ -66,7 +70,7 @@ const RESIDENT_NAMES: Record<string, Record<Lang, [string, string]>> = {
 const scale = (angle: number) => Math.max(0, Math.min(100, angle / 120 * 100)) + '%';
 
 function ResidentCard({ profile: p, lang, onSelectResident, onClose }:
-  Omit<Props, 'open'> & { profile: ResidentProfile }) {
+  Omit<Props, 'open' | 'profiles'> & { profile: ResidentProfile }) {
   const t = labels[lang];
   // Seed sessions run oldest first, while new sessions are prepended.
   const latest = [...p.sessions].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -75,6 +79,7 @@ function ResidentCard({ profile: p, lang, onSelectResident, onClose }:
   const verdict = latest?.verdict;
   const status = verdict === 'BINH THUONG' ? 'safe' :
     verdict === 'KEO QUA MUC' || verdict === 'KET CO KHI' ? 'alert' : 'neutral';
+  const needsReview = Boolean(p.needsReviewReason || latest?.needsReview);
   const namePair = RESIDENT_NAMES[p.id]?.[lang];
   return (
     <article>
@@ -82,6 +87,7 @@ function ResidentCard({ profile: p, lang, onSelectResident, onClose }:
       <div className="ac-cohort">{lang === 'en' ? p.cohortTag : cohorts[p.cohortTag]?.[lang] ?? p.cohortTag}</div>
       <div className="ac-session">
         <span className="ac-pill" data-status={status}>{verdict ? STATE_LABELS[lang][verdict] : '--'}</span>
+        {needsReview && <span className="ac-pill" data-status="alert">{t.review}</span>}
         <b>NRS {latest?.nrsReported ?? '--'}</b>
       </div>
       <div className="ac-line"><span>{t.peak}</span><b>{peak == null ? '--' : peak + '°'}</b></div>
@@ -95,7 +101,7 @@ function ResidentCard({ profile: p, lang, onSelectResident, onClose }:
   );
 }
 
-export function ClinicModal({ open, onClose, lang, onSelectResident }: Props) {
+export function ClinicModal({ open, onClose, lang, profiles, onSelectResident }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current;
@@ -125,7 +131,7 @@ export function ClinicModal({ open, onClose, lang, onSelectResident }: Props) {
       </header>
       <h2>{t.grid}</h2>
       <div className="ac-grid">
-        {loadProfiles().map(profile => <ResidentCard key={profile.id} profile={profile}
+        {profiles.map(profile => <ResidentCard key={profile.id} profile={profile}
           lang={lang} onSelectResident={onSelectResident} onClose={onClose}/>)}
       </div>
       <h2>{t.value}</h2>

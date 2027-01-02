@@ -71,6 +71,13 @@ const tagTone = (s: string) =>
 export function AgentCopilotDrawer({
   selectedResidentId,
   onSelectResident,
+  profiles: externalProfiles,
+  onUpdateProfiles,
+  triageSaved: externalTriage,
+  onConfirmTriage,
+  operatingPhase: externalPhase,
+  onChangePhase,
+  onOpenChange,
   onOpenLiveVoice,
   onReplayIntro,
   petVisible,
@@ -79,6 +86,13 @@ export function AgentCopilotDrawer({
 }: {
   selectedResidentId?: string;
   onSelectResident?: (id: string) => void;
+  profiles?: ResidentProfile[];
+  onUpdateProfiles?: (next: ResidentProfile[]) => void;
+  triageSaved?: TriageInput | null;
+  onConfirmTriage?: (triage: TriageInput | null) => void;
+  operatingPhase?: OperatingPhase;
+  onChangePhase?: (p: OperatingPhase) => void;
+  onOpenChange?: (open: boolean) => void;
   onOpenLiveVoice?: () => void;
   onReplayIntro?: () => void;
   petVisible?: boolean;
@@ -90,11 +104,25 @@ export function AgentCopilotDrawer({
   const t = COPY[lang];
 
   // Collapsed by default so the 9-screen canvas & 3D arm are 100% clear!
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    onOpenChange?.(v);
+  };
   const [showSettings, setShowSettings] = useState(false);
   const [tab, setTab] = useState<Tab>('copilot');
-  const [phase, setPhase] = useState<OperatingPhase>('phase1_shadow');
-  const [profiles, setProfiles] = useState<ResidentProfile[]>(() => loadProfiles());
+  const [localPhase, setLocalPhase] = useState<OperatingPhase>('phase1_shadow');
+  const phase = externalPhase ?? localPhase;
+  const setPhase = (p: OperatingPhase) => {
+    setLocalPhase(p);
+    onChangePhase?.(p);
+  };
+  const [localProfiles, setLocalProfiles] = useState<ResidentProfile[]>(() => loadProfiles());
+  const profiles = externalProfiles ?? localProfiles;
+  const setProfiles = (next: ResidentProfile[]) => {
+    setLocalProfiles(next);
+    onUpdateProfiles?.(next);
+  };
   const [localResidentId, setLocalResidentId] = useState('P-102');
   const residentId = selectedResidentId ?? localResidentId;
   const setResidentId = (id: string) => {
@@ -105,6 +133,7 @@ export function AgentCopilotDrawer({
 
   useEffect(() => {
     if (externalOpenRequest && externalOpenRequest > 0) setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalOpenRequest]);
 
   // Provider / Health
@@ -123,12 +152,17 @@ export function AgentCopilotDrawer({
   const [voicePreview, setVoicePreview] = useState('');
   const stopRecRef = useRef<(() => void) | null>(null);
 
-  // Contextual Voice HITL Triage
+  // Contextual Voice HITL Triage (synced with ProactiveAgentCard & LiveVoiceOverlay)
   const [triageOpen, setTriageOpen] = useState(false);
   const [draftStrap, setDraftStrap] = useState<'yes' | 'no' | 'unsure'>('no');
   const [draftTense, setDraftTense] = useState<'yes' | 'no' | 'unsure'>('unsure');
   const [draftNrs, setDraftNrs] = useState(3);
-  const [triageSaved, setTriageSaved] = useState<TriageInput | null>(null);
+  const [localTriageSaved, setLocalTriageSaved] = useState<TriageInput | null>(null);
+  const triageSaved = externalTriage !== undefined ? externalTriage : localTriageSaved;
+  const setTriageSaved = (v: TriageInput | null) => {
+    setLocalTriageSaved(v);
+    onConfirmTriage?.(v);
+  };
 
   // Chat & Trace Disclosure
   const [chatInput, setChatInput] = useState('');

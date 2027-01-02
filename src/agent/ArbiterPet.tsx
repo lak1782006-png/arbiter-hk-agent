@@ -15,7 +15,7 @@ interface Props {
 
 const copy = {
   en: {
-    guide: 'Guide', tour: 'Start 30s Tour', voice: 'Talk Live (Voice)', clinic: 'Open Clinic View',
+    guide: 'Guide', simDiscomfort: 'Try a discomfort event', tour: 'Start 30s Tour', voice: 'Talk Live (Voice)', clinic: 'Open Clinic View',
     hide: 'Hide Pet', close: 'Close', try: 'Try it', next: 'Next →', done: 'Done',
     steps: [
       ['Simulate discomfort', 'The 3-coefficient edge GSR model lowers PWM 60% → 40% and trims ROM by 10° at each end.'],
@@ -26,7 +26,7 @@ const copy = {
     ],
   },
   zh: {
-    guide: '導覽', tour: '開始導覽', voice: '語音即時對話', clinic: '院舍班表視圖',
+    guide: '導覽', simDiscomfort: '試試不適情境', tour: '開始導覽', voice: '語音即時對話', clinic: '院舍班表視圖',
     hide: '隱藏助手', close: '關閉', try: '試一試', next: '下一步 →', done: '完成',
     steps: [
       ['模擬不適', '邊緣端三係數 GSR 模型將 PWM 由 60% 降至 40%，活動範圍兩端各縮減 10°。'],
@@ -37,7 +37,7 @@ const copy = {
     ],
   },
   vi: {
-    guide: 'Hướng dẫn', tour: 'Hướng dẫn nhanh', voice: 'Trò chuyện giọng nói', clinic: 'Giao diện phòng khám',
+    guide: 'Hướng dẫn', simDiscomfort: 'Thử tình huống khó chịu', tour: 'Hướng dẫn nhanh', voice: 'Trò chuyện giọng nói', clinic: 'Giao diện phòng khám',
     hide: 'Ẩn trợ lý', close: 'Đóng', try: 'Thử ngay', next: 'Tiếp →', done: 'Xong',
     steps: [
       ['Giả lập khó chịu', 'Mô hình GSR 3 hệ số trên thiết bị giảm PWM 60% → 40% và thu ROM mỗi đầu 10°.'],
@@ -191,6 +191,12 @@ export function ArbiterPet({ onOpenLiveVoice, onOpenClinic, lang, hidden = false
           {!menu && !touring && <span>{t.guide}</span>}
         </button>}
       {menu && <div className="ag-pet-panel ag-pet-menu" onClick={() => setMenu(false)}>
+        <button onClick={() => {
+          kho.xem_cach_tinh = false;
+          kho.doiMan('ai');
+          if (k.nguon !== 'truc_tiep') kho.sl.gayKhoChiu();
+          kho.bao();
+        }}>{t.simDiscomfort} <span>!</span></button>
         <button onClick={() => setStep(0)}>{t.tour} <span>→</span></button>
         <button onClick={onOpenLiveVoice}>{t.voice}</button>
         <button onClick={onOpenClinic}>{t.clinic}</button>
