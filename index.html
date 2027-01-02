@@ -3,20 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ARBITER (AI-RE) — Kore AI · HK AI Agent Challenge (OC-SS-1299)</title>
+    <title>ARBITER — Neuro-Symbolic AI Exoskeleton Supervisor</title>
     <link rel="icon" href="./bieu_tuong.svg" />
     <style>
-      .nhac-mo { position: fixed; inset: 0; display: grid; place-content: center; font: 600 28px/1.4 "Segoe UI", sans-serif; opacity: 0; animation: nhac 0s 4s forwards; }
+      .nhac-mo { position: fixed; inset: 0; display: grid; place-content: center; font: 600 22px/1.4 "Segoe UI", sans-serif; color: #14171a; opacity: 0; animation: nhac 0s 4s forwards; }
       @keyframes nhac { to { opacity: 1; } }
     </style>
-    <script>
-      // Nền đúng màu của kiểu đã chọn ngay từ đầu, để lúc mở không lóe trắng
-      try { document.documentElement.style.setProperty('--nen0', { 2: '#1746b0', 3: '#131211' }[localStorage.getItem('nb_kieu')] || '#cfd5d8'); } catch { /* chế độ ẩn danh */ }
-    </script>
   </head>
   <body>
-    <!-- Bấm đúp thẳng vào file này thì Chrome không cho chạy. Sau 4 giây mà app chưa lên thì hiện lời nhắc -->
-    <div id="goc"><p class="nhac-mo">App này mở bằng file <b>MO_APP.bat</b>, không mở thẳng file index.html.</p></div>
+    <div id="goc"><p class="nhac-mo">Loading ARBITER 3D Digital Twin…</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

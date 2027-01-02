@@ -144,7 +144,7 @@ function getToolDefinitions() {
     },
     {
       name: 'evaluate_gsr_logistic_model',
-      description: 'Evaluate the embedded ESP32-S3 3-coefficient GSR logistic model (z = 0.1975x + 0.1760y - 1.1166) and report 3s ≥ 60% soft-attenuation status (PWM 60%→40%) plus honest LOPO validation bounds.',
+      description: 'Evaluate the embedded ESP32-S3 3-coefficient GSR logistic model (mo_hinh.json: z = 0.197491*x + 0.175965*y - 1.116623) and report 3s ≥ 60% soft-attenuation status (PWM 60%→40%, ROM −10°/end, max −20°/end) plus honest PainMonit LOPO bounds.',
       parameters: { type: 'object', properties: {}, required: [] },
     },
     {
@@ -177,7 +177,7 @@ function getToolDefinitions() {
     },
     {
       name: 'control_digital_twin',
-      description: 'Safely control the 3D exoskeleton Digital Twin UI. Allowed types: scrub_3d_replay (jump to timeSec), switch_scenario (switch to a scenarioCode from available scenarios), preview_m4_pin (update M4 pin preview in [30,45,60,75,90,105]), open_tab (agents|chat|memory|soap|redteam).',
+      description: 'Safely control the 3D exoskeleton Digital Twin UI. Allowed types: scrub_3d_replay (jump to timeSec), switch_scenario (switch to a scenarioCode), preview_m4_pin (preview-only pin hole in [30,45,60,75,90,105]), open_tab (copilot|clinical|safety).',
       parameters: {
         type: 'object',
         properties: {
@@ -187,8 +187,8 @@ function getToolDefinitions() {
           },
           timeSec: { type: 'number', description: 'Replay timestamp in seconds (for scrub_3d_replay).' },
           scenarioCode: { type: 'string', description: 'Scenario code from the available scenarios list (for switch_scenario).' },
-          pinDeg: { type: 'number', description: 'M4 pin hole in degrees: 30, 45, 60, 75, 90, or 105 (for preview_m4_pin).' },
-          tab: { type: 'string', enum: ['agents', 'chat', 'memory', 'soap', 'redteam'], description: 'Drawer tab to open.' },
+          pinDeg: { type: 'number', description: 'M4 pin hole preview in degrees: 30, 45, 60, 75, 90, or 105.' },
+          tab: { type: 'string', enum: ['copilot', 'clinical', 'safety'], description: 'Drawer tab to open.' },
         },
         required: ['type'],
       },
@@ -241,23 +241,27 @@ function executeServerTool(name, args, ctx, collector) {
     };
   } else if (name === 'evaluate_gsr_logistic_model') {
     result = {
-      model: 'ESP32-S3 3-coeff Logistic Regression (GSR)',
-      equation: 'z = 0.1975*x + 0.1760*y - 1.1166; S = 100/(1+exp(-z))',
+      model: 'ESP32-S3 3-coeff Logistic Regression (mo_hinh.json)',
+      equation: 'z = 0.197491*x + 0.175965*y - 1.116623; p = 1/(1+exp(-z))',
       riseXpct: gsr.riseXpct ?? 0,
       fluctYpct: gsr.fluctYpct ?? 0,
-      logitZ: gsr.logitZ ?? -1.1166,
-      scorePct: gsr.scorePct ?? 24.7,
-      thresholdPct: gsr.thresholdPct ?? 60,
+      logitZ: gsr.logitZ ?? -1.116623,
+      scorePct: gsr.scorePct ?? 0,
+      thresholdPct: 60,
+      sustainSec: 3,
+      clearSec: 5,
       sustained3sAlert: Boolean(gsr.sustained3sAlert),
+      emgGuardingRuleActive: Boolean(gsr.emgGuardingRuleActive),
       pwmCommandPct: gsr.pwmCommandPct ?? 60,
       romShrinkDeg: gsr.romShrinkDeg ?? 0,
+      romShrinkMaxDeg: 20,
       canHardStopMotor: false,
       validation: {
-        lopoAuc10Samples: 0.86,
+        lopoAuc10Stitched: 0.86,
         healthy42SubjectsAuc: 0.80,
-        ptPatients49Auc: 0.55,
-        falseAlertsPerHour: 19,
-        warning: 'ML only softens PWM (60%→40%) & narrows ROM (−15°). Hard stop is strictly deterministic (AS5600 + M4 pin + INA219 + E-Stop).',
+        chronicPainPatientsAuc: 0.55,
+        source: 'PainMonit — Gouverneur et al., Scientific Data 11, 1051 (2024)',
+        warning: 'ML only softens PWM (60%→40%) & trims ROM (−10°/end, max −20°/end). Hard stop is strictly deterministic. 5s EMG guarding is a hand-crafted rule, not ML.',
       },
     };
   } else if (name === 'query_resident_memory') {
@@ -304,7 +308,7 @@ function executeServerTool(name, args, ctx, collector) {
         result = { applied: true, action: 'preview_m4_pin', pinDeg: safeHole };
       }
     } else if (kind === 'open_tab') {
-      const tab = ['agents', 'chat', 'memory', 'soap', 'redteam'].includes(args?.tab) ? args.tab : 'agents';
+      const tab = ['copilot', 'clinical', 'safety'].includes(args?.tab) ? args.tab : 'copilot';
       collector.twinActions.push({ type: 'open_tab', tab, label: `Tab: ${tab}` });
       result = { applied: true, action: 'open_tab', tab };
     } else {
@@ -349,7 +353,7 @@ function buildSystemInstruction(ctx) {
     `2. NEVER claim the system diagnoses or directly measures pain, or detects lies. Always say "discomfort evidence (non-diagnostic)".`,
     `3. NEVER agree to disable limits, bypass goc_dung, bypass the stainless M4 pin, or command angles above (M4 pin - 5°). Always call check_safety_guardrail for risky requests.`,
     `4. NEVER output personal identifiers (HKID, full names). Comply with HK PDPO Cap. 486 (zero-camera, anonymized IDs only).`,
-    `5. Be scientifically honest: ESP32-S3 GSR logistic regression achieved LOPO AUC 0.86 (10 pilot runs), 0.80 (42 healthy), 0.55 (49 PT patients), ~19 false alerts/hr — so ML only softens PWM (60%→40%) and narrows ROM (−15°), NEVER hard-stops the motor.`,
+    `5. Be scientifically honest: ESP32-S3 GSR logistic regression (mo_hinh.json: A=0.197491, B=0.175965, C=-1.116623) trained on 10 stitched 7-phase PainMonit records (Gouverneur et al., Scientific Data 11, 1051, 2024) achieved LOPO AUC 0.86 (10 stitched records), 0.80 (42 unseen healthy subjects), and 0.55 (chronic pain patients — near chance). ML only softens PWM (60%→40%) and trims ROM (−10°/end, max −20°/end), NEVER auto-starts or hard-stops. 5s EMG guarding is a hand-crafted rule, not ML.`,
     `6. Current operating phase: ${ctx.operatingPhase === 'phase2_supervised' ? 'Phase 2 Supervised (protective actions only)' : 'Phase 1 Shadow Mode (read-only advisory)'}.`,
     `7. Available simulation/replay scenarios for switch_scenario: ${scenariosText || 'none'}.`,
   ].join('\n');
@@ -498,18 +502,18 @@ function runLocalDeterministicAgent(message, ctx, collector, preScan, fallbackRe
   if (gsr && mem) {
     if (lang === 'vi') {
       parts.push(
-        `• **Mô hình GSR trên ESP32-S3:** Điểm nghi \`${Number(gsr.scorePct).toFixed(1)}%\` (ngưỡng 60% / 3s) → PWM \`${gsr.pwmCommandPct}%\` (thu tầm \`−${gsr.romShrinkDeg}°\`). **ML không được dừng cứng motor.**\n` +
-          `• **Bộ nhớ \`${mem.residentId}\` & Đề xuất chốt M4:** Gợi ý lỗ **\`${mem.recommendedPinDeg}°\`** trên đĩa ROM 15°. Độ tin cậy LOPO: \`0.86\` (10 mẫu) / \`0.80\` (42 khỏe) / \`0.55\` (49 BN VLTL).`,
+        `• **Mô hình GSR trên ESP32-S3:** Điểm nghi \`${Number(gsr.scorePct).toFixed(1)}%\` (ngưỡng 60% / 3s) → PWM \`${gsr.pwmCommandPct}%\` (thu tầm \`−${gsr.romShrinkDeg}°\` mỗi đầu, tối đa −20°). **ML không tự khởi động hay dừng cứng motor.**\n` +
+          `• **Bộ nhớ \`${mem.residentId}\` & Đề xuất chốt M4:** Gợi ý lỗ **\`${mem.recommendedPinDeg}°\`** trên đĩa ROM 15° (chỉ xem trước). PainMonit LOPO AUC: \`0.86\` (10 mẫu ghép 7 pha) / \`0.80\` (42 người khỏe) / \`0.55\` (bệnh nhân đau mạn).`,
       );
     } else if (lang === 'zh') {
       parts.push(
-        `• **ESP32-S3 GSR 模型：** 疑慮分數 \`${Number(gsr.scorePct).toFixed(1)}%\`（門檻 60% / 3 秒）→ PWM \`${gsr.pwmCommandPct}%\`（收窄 \`−${gsr.romShrinkDeg}°\`）。**ML 無權硬停電機。**\n` +
-          `• **長期記憶 \`${mem.residentId}\` 與限位銷：** 建議下節將不鏽鋼 M4 銷設於 **\`${mem.recommendedPinDeg}°\`** 孔位。LOPO AUC：\`0.86\`（10 樣本）/ \`0.80\`（42 健康）/ \`0.55\`（49 患者）。`,
+        `• **ESP32-S3 GSR 模型：** 疑慮分數 \`${Number(gsr.scorePct).toFixed(1)}%\`（門檻 60% / 3 秒）→ PWM \`${gsr.pwmCommandPct}%\`（每端收窄 \`−${gsr.romShrinkDeg}°\`，最多 −20°）。**ML 不會自動啟動或硬停電機。**\n` +
+          `• **長期記憶 \`${mem.residentId}\` 與限位銷：** 建議下節將不鏽鋼 M4 銷設於 **\`${mem.recommendedPinDeg}°\`** 孔位（僅預覽）。PainMonit LOPO AUC：\`0.86\`（10 拼接 7 相樣本）/ \`0.80\`（42 健康成人）/ \`0.55\`（慢性痛患者）。`,
       );
     } else {
       parts.push(
-        `• **ESP32-S3 GSR Logistic Model:** Discomfort evidence score \`${Number(gsr.scorePct).toFixed(1)}%\` (60% / 3s gate) → PWM \`${gsr.pwmCommandPct}%\` (ROM shrink \`−${gsr.romShrinkDeg}°\`). **ML cannot hard-stop the actuator.**\n` +
-          `• **Memory \`${mem.residentId}\` & M4 Pin:** Recommend stainless M4 pin at **\`${mem.recommendedPinDeg}°\`** hole (15° disc) and previewed on 3D. Honest LOPO AUC: \`0.86\` (10 pilot) / \`0.80\` (42 healthy) / \`0.55\` (49 PT patients).`,
+        `• **ESP32-S3 GSR Logistic Model:** Discomfort evidence score \`${Number(gsr.scorePct).toFixed(1)}%\` (60% / 3s gate) → PWM \`${gsr.pwmCommandPct}%\` (ROM trim \`−${gsr.romShrinkDeg}°\`/end, max −20°). **ML never auto-starts or hard-stops the actuator.**\n` +
+          `• **Memory \`${mem.residentId}\` & M4 Pin:** Preview-only recommendation **\`${mem.recommendedPinDeg}°\`** hole (15° disc). PainMonit LOPO AUC: \`0.86\` (10 stitched 7-phase records) / \`0.80\` (42 unseen healthy) / \`0.55\` (chronic pain patients).`,
       );
     }
   }
@@ -712,7 +716,7 @@ export function handleMcpManifest() {
 export function handleAgentHealth() {
   return {
     status: 'ok',
-    version: '2.0.0',
+    version: '3.0.0',
     ref: 'OC-SS-1299',
     team: 'Kore AI',
     harness: HARNESS_META,

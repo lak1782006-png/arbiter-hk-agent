@@ -1,7 +1,7 @@
 {
   "name": "arbiter-hk-agent",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "description": "ARBITER (AI-RE) — Neuro-Symbolic Multi-Agent Supervisor & 3D Exoskeleton Digital Twin (Team Kore AI · OC-SS-1299)",
   "scripts": {

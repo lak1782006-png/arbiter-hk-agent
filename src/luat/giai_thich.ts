@@ -12,7 +12,7 @@ export const TEN: Record<TinhHuong, string> = {
 };
 
 /** Viết số kiểu Việt Nam: dấu phẩy, không bao giờ hiện "NaN". */
-export const so = (x: number, le = 1): string => (Number.isFinite(x) ? x.toFixed(le).replace('.', ',').replace(/^-(0(,0*)?)$/, '$1') : '--');
+export const so = (x: number, le = 1): string => (Number.isFinite(x) ? x.toFixed(le).replace('.', ',').replace(/^-(0(,0*)?)$/, '$1').replace('-', '−') : '--');
 
 export interface PhanTich {
   ket_luan: TinhHuong;

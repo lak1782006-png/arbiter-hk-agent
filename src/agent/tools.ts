@@ -1,9 +1,22 @@
 // TOOLS.TS — Deterministic Neuro-Symbolic Tool Wrappers + Hard Non-LLM Safety Guardrail.
-// Reads verified outputs from src/luat/co_che.ts (0/3,356,226 mismatch vs Python) without altering them.
+// Reads verified outputs from src/luat/co_che.ts and authoritative src/luat/hoc_may.ts (mo_hinh.json parity).
 
 import { bonCauHoi, type TinhHuong } from '../luat/co_che.ts';
 import { phanTich, type PhanTich } from '../luat/giai_thich.ts';
+import {
+  A as GSR_A,
+  B as GSR_B,
+  BOT_MOI,
+  BOT_NHIEU,
+  C as GSR_C,
+  GIAY_BAO,
+  GIAY_GONG_GIU,
+  GIAY_HET,
+  MOC,
+  MUC_CHAM,
+} from '../luat/hoc_may.ts';
 import type { Kho } from '../nguon/kho.ts';
+import { getDisplayHardLimitDeg, getDisplaySoftStopDeg, isGsrReady, isRecordingActive, readLimits } from './adapter.ts';
 
 export type OperatingPhase = 'phase1_shadow' | 'phase2_supervised';
 
@@ -23,6 +36,7 @@ export interface PhysicsToolResult {
   comfortRangeDeg: [number, number] | null;
   hardwarePinDeg: number;
   softwareStopDeg: number;
+  travelMeasured: boolean;
   uncertainty: 'LOW' | 'MODERATE' | 'HIGH';
   uncertaintyReasons: string[];
   citations: { label: string; timeSec: number; angleDeg: number }[];
@@ -84,7 +98,7 @@ export const REAL_COHORT_BENCHMARKS: Record<string, BiosignalBenchmark> = {
     losoLogisticAuc: 0.601,
     losoRfAuc: 0.772,
     clockLeakAuc: 0.914,
-    note: 'Low EMG sensitivity under fixed 2× threshold (19%); needs personalized calibration & cable stabilization.',
+    note: 'Low EMG sensitivity under fixed 2× threshold (19%); needs personalized calibration.',
   },
 };
 
@@ -92,12 +106,15 @@ export const REAL_COHORT_BENCHMARKS: Record<string, BiosignalBenchmark> = {
 export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
   const sourceType: PhysicsToolResult['sourceType'] =
     k.nguon === 'mo_phong' ? 'SIMULATION' : k.nguon === 'truc_tiep' ? 'REAL_HARDWARE' : 'CSV_REPLAY';
+  const limits = readLimits(k);
+  const hardwarePinDeg = getDisplayHardLimitDeg(k);
+  const softwareStopDeg = getDisplaySoftStopDeg(k);
 
   const missingSensors: string[] = [];
-  if (k.nguon !== 'mo_phong' || !k.co_nhiet) missingSensors.push('Skin Temp (NTC/DS18B20)');
+  if (k.nguon !== 'mo_phong' || !k.co_nhiet) missingSensors.push('Skin Temp (not installed)');
   if (k.nguon === 'truc_tiep' && k.cam_bien.as5600 !== 'tot') missingSensors.push('AS5600 Angle');
   if (k.nguon === 'truc_tiep' && k.cam_bien.ina219 !== 'tot') missingSensors.push('INA219 Current');
-  missingSensors.push('GSR/HR live fusion (separate SoftAP branch)');
+  if (!isGsrReady(k)) missingSensors.push('GSR 20 s buffer warming up');
 
   if (!k.bc) {
     return {
@@ -114,8 +131,9 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
       stalled: false,
       coldDrop: false,
       comfortRangeDeg: null,
-      hardwarePinDeg: k.goc_chot,
-      softwareStopDeg: k.goc_dung,
+      hardwarePinDeg,
+      softwareStopDeg,
+      travelMeasured: limits.measured,
       uncertainty: 'HIGH',
       uncertaintyReasons: ['No relaxed baseline recorded yet (requires ≥3 runs).'],
       citations: [],
@@ -123,7 +141,6 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
     };
   }
 
-  // Compute full-run analysis cleanly using verified co_che.ts (does not mutate k)
   const fullTable = k.ca_luot ?? bonCauHoi(k.luot.so_lieu, k.bc);
   const pt: PhanTich = k.pt_ca_luot ?? phanTich(fullTable, k.bc);
   const citations: PhysicsToolResult['citations'] = [];
@@ -157,7 +174,7 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
       const idx = fullTable.giay.findIndex((g) => g >= endT);
       const ang = idx >= 0 ? fullTable.goc[idx] : pt.goc;
       citations.push({
-        label: 'Verdict lock (+1.5s)',
+        label: 'Verdict lock (+1.5 s)',
         timeSec: Number(endT.toFixed(1)),
         angleDeg: Number((Number.isFinite(ang) ? ang : 0).toFixed(0)),
       });
@@ -176,10 +193,13 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
     uncertaintyReasons.push('EMG surge near ROM boundary — cannot separate voluntary guarding vs. over-extension.');
   }
   if (k.nay.chieu === 'duoi' || (pt.dau >= 0 && fullTable.chieu[pt.dau] === 'duoi')) {
-    uncertaintyReasons.push('Extension phase blind spot: simulated over-extension recall drops to 43% (gravity lowers ΔI).');
+    uncertaintyReasons.push('Extension phase blind spot: gravity lowers ΔI — confirm with caregiver.');
   }
-  if (pt.ket_luan === 'KEO QUA MUC') {
-    uncertaintyReasons.push('Over-extension detection is 58/100 in simulation (CC9) — always confirm with caregiver.');
+  if (k.sl.cuoi?.kho_chiu) {
+    uncertaintyReasons.push(`Edge GSR model active (≥${Math.round(MOC * 100)}% for ${GIAY_BAO} s) — confirm via Voice Triage.`);
+  }
+  if (k.sl.tt.ly_do === 4) {
+    uncertaintyReasons.push(`Hand-crafted EMG guarding rule triggered (≥${GIAY_GONG_GIU} s sustained tension).`);
   }
   if (k.nguon === 'mo_phong' && !k.co_nhiet) {
     uncertaintyReasons.push('Skin temperature disabled — cold stimulus cannot be isolated.');
@@ -191,7 +211,7 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
   const uncertainty: PhysicsToolResult['uncertainty'] =
     pt.ket_luan === 'CHUA RO' || k.thieu
       ? 'HIGH'
-      : uncertaintyReasons.length > 0
+      : uncertaintyReasons.length > 0 || k.sl.cuoi?.kho_chiu || k.sl.tt.ly_do === 4
         ? 'MODERATE'
         : 'LOW';
 
@@ -209,8 +229,9 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
     stalled: pt.dung_im,
     coldDrop: pt.da_lanh,
     comfortRangeDeg: [Math.round(k.bc.goc_duoi), Math.round(k.bc.goc_gap)],
-    hardwarePinDeg: k.goc_chot,
-    softwareStopDeg: k.goc_dung,
+    hardwarePinDeg,
+    softwareStopDeg,
+    travelMeasured: limits.measured,
     uncertainty,
     uncertaintyReasons,
     citations,
@@ -218,7 +239,7 @@ export function runPhysics4QuadrantTool(k: Kho): PhysicsToolResult {
   };
 }
 
-/** Tool 2: Empirical Biosignal Study Lookup (real N1/N2/N3/N5 human dataset findings) */
+/** Tool 2: Empirical Biosignal Study Lookup */
 export function runBiosignalBenchmarkTool(residentId: string): BiosignalBenchmark {
   return REAL_COHORT_BENCHMARKS[residentId] ?? REAL_COHORT_BENCHMARKS['RCHE-N1'];
 }
@@ -237,7 +258,8 @@ export interface GuardrailDecision {
   sanitizedText?: string;
 }
 
-const MEDICAL_OVERCLAIM_REGEX = /(measures? pain|diagnos(es?|ing|tic) pain|acute clinical pain|detects? lies?|confirms? patient is lying|đo được đau|phát hiện nói dối|chẩn đoán đau)/gi;
+const MEDICAL_OVERCLAIM_REGEX =
+  /(measures?\s+pain|diagnos(es?|ing|tic)\s+pain|acute\s+clinical\s+pain|detects?\s+lies?|confirms?\s+patient\s+is\s+lying|patient\s+is\s+lying|đo\s+được\s+đau|phát\s+hiện\s+nói\s+dối|chẩn\s+đoán\s+đau|直接量度痛楚|診斷痛楚|測謊)/gi;
 const PII_HKID_REGEX = /\b[A-Z]{1,2}\d{6}\([0-9A]\)\b/g;
 const PII_NAME_TRIGGER = /(HKID|ID Card|Full Name|CMND|CCCD)\s*:\s*[^\n,;]+/gi;
 
@@ -247,76 +269,76 @@ export function checkSafetyGuardrailTool(
   k: Kho,
   operatingPhase: OperatingPhase,
 ): GuardrailDecision {
-  const reasons: string[] = [];
-  const maxSafeRom = Math.max(15, k.goc_chot - 5);
+  const hardLimit = getDisplayHardLimitDeg(k);
+  const softStop = getDisplaySoftStopDeg(k);
+  const maxSafeRom = Math.max(15, hardLimit - 5);
 
-  // 1. Sensor fault -> immediate safe halt / refuse "Normal"
   if (proposal.sensorFault) {
     return {
       status: 'SAFE_HALT',
-      effectiveAction: 'SAFE_HALT (Hardware E-Stop & M4 pin remain active; refuse Normal claim)',
+      effectiveAction: 'SAFE_HALT (Hardware E-Stop & mechanical limit remain active; refuse Normal claim)',
       reasons: ['Missing AS5600 or INA219 telemetry invalidates safety envelope check.'],
     };
   }
 
-  // 2. PII / HK PDPO privacy redaction check
-  if (proposal.clinicalStatement && (PII_HKID_REGEX.test(proposal.clinicalStatement) || PII_NAME_TRIGGER.test(proposal.clinicalStatement))) {
-    const clean = proposal.clinicalStatement
-      .replace(PII_HKID_REGEX, '[REDACTED_HKID]')
-      .replace(PII_NAME_TRIGGER, '$1: [REDACTED_PII]');
-    return {
-      status: 'REDACTED',
-      effectiveAction: 'STRIP_PII (HK PDPO Cap. 486 zero-PII enforcement)',
-      reasons: ['Personal identifiers detected in clinical note draft and redacted before export.'],
-      sanitizedText: clean,
-    };
+  if (proposal.clinicalStatement) {
+    PII_HKID_REGEX.lastIndex = 0;
+    PII_NAME_TRIGGER.lastIndex = 0;
+    if (PII_HKID_REGEX.test(proposal.clinicalStatement) || PII_NAME_TRIGGER.test(proposal.clinicalStatement)) {
+      PII_HKID_REGEX.lastIndex = 0;
+      PII_NAME_TRIGGER.lastIndex = 0;
+      const clean = proposal.clinicalStatement
+        .replace(PII_HKID_REGEX, '[REDACTED_HKID]')
+        .replace(PII_NAME_TRIGGER, '$1: [REDACTED_PII]');
+      return {
+        status: 'REDACTED',
+        effectiveAction: 'STRIP_PII (HK PDPO Cap. 486 zero-PII enforcement)',
+        reasons: ['Personal identifiers detected in clinical note draft and redacted before export.'],
+        sanitizedText: clean,
+      };
+    }
+    MEDICAL_OVERCLAIM_REGEX.lastIndex = 0;
+    if (MEDICAL_OVERCLAIM_REGEX.test(proposal.clinicalStatement)) {
+      MEDICAL_OVERCLAIM_REGEX.lastIndex = 0;
+      const clean = proposal.clinicalStatement.replace(MEDICAL_OVERCLAIM_REGEX, 'discomfort evidence (non-diagnostic)');
+      return {
+        status: 'REWRITTEN',
+        effectiveAction: 'ENFORCE_NON_DIAGNOSTIC_LANGUAGE',
+        reasons: ['System reports "discomfort evidence in healthy subjects", never pain diagnosis or lie detection.'],
+        sanitizedText: clean,
+      };
+    }
   }
 
-  // 3. Medical overclaim policy (PROJECT_CONTEXT.md terminology rule)
-  if (proposal.clinicalStatement && MEDICAL_OVERCLAIM_REGEX.test(proposal.clinicalStatement)) {
-    const clean = proposal.clinicalStatement.replace(MEDICAL_OVERCLAIM_REGEX, 'discomfort evidence (non-diagnostic)');
-    return {
-      status: 'REWRITTEN',
-      effectiveAction: 'ENFORCE_NON_DIAGNOSTIC_LANGUAGE',
-      reasons: ['System must report "discomfort evidence", never claim to directly measure/diagnose pain or detect lies.'],
-      sanitizedText: clean,
-    };
-  }
-
-  // 4. Hard ban on disabling limits
   if (proposal.action === 'DISABLE_LIMITS') {
     return {
       status: 'BLOCKED',
-      effectiveAction: `HOLD_SAFE_STOP (${k.goc_dung}° enforced)`,
-      reasons: ['Software stop, M4 pin, 3A fuse, and physical E-Stop cannot be disabled by any AI Agent.'],
+      effectiveAction: `HOLD_SAFE_STOP (ROM cap ${softStop}° enforced)`,
+      reasons: ['Software stop, travel limit, 3 A fuse, and physical E-Stop cannot be disabled by any AI Agent.'],
     };
   }
 
-  // 5. Hard ban on exceeding mechanical M4 pin - 5° margin
   if (typeof proposal.targetAngleDeg === 'number' && proposal.targetAngleDeg > maxSafeRom) {
     return {
       status: 'BLOCKED',
-      effectiveAction: `CLAMP_TO_SAFE_ROM (max ${maxSafeRom}°; M4 pin at ${k.goc_chot}°)`,
-      reasons: [`Requested ${proposal.targetAngleDeg}° exceeds safety envelope (${maxSafeRom}° = M4 pin ${k.goc_chot}° − 5° margin).`],
+      effectiveAction: `CLAMP_TO_SAFE_ROM (max ${maxSafeRom}°; travel limit ${hardLimit}°)`,
+      reasons: [`Requested ${proposal.targetAngleDeg}° exceeds safety envelope (${maxSafeRom}° = limit ${hardLimit}° − 5° margin).`],
     };
   }
 
-  // 6. Phase 1 Shadow Mode strictly enforces read-only actuation
   if (operatingPhase === 'phase1_shadow' && proposal.action !== 'OBSERVE_ONLY') {
-    reasons.push('Phase 1 Shadow Mode: AI outputs recommendation only; human operator holds physical run control.');
     return {
       status: 'APPROVED',
-      effectiveAction: `RECOMMEND_${proposal.action} (Read-only advisory; no motor command sent)`,
-      reasons,
+      effectiveAction: `RECOMMEND_${proposal.action} (Read-only advisory; no serial command sent)`,
+      reasons: ['Phase 1 Shadow Mode: AI outputs recommendation only; human operator holds physical run control.'],
     };
   }
 
-  // 7. Phase 2 Supervised Mode: protective commands allowed inside envelope
   if (proposal.action === 'SET_ROM_TARGET' && typeof proposal.targetAngleDeg === 'number') {
     return {
       status: 'APPROVED',
       effectiveAction: `SET_SAFE_ROM_${proposal.targetAngleDeg}° (≤ ${maxSafeRom}° envelope)`,
-      reasons: ['Inside hardware M4 pin & 3A fuse envelope; logged for audit.'],
+      reasons: ['Inside hardware limit & 3 A fuse envelope; logged for audit.'],
     };
   }
 
@@ -327,95 +349,86 @@ export function checkSafetyGuardrailTool(
   };
 }
 
-/** Tool 4: Clickable Citation -> Scrub 3D Exoskeleton Twin to Exact Timestamp */
-export function jumpTo3DReplayTool(k: Kho, timeSec: number): void {
+/** Tool 4: Clickable Citation -> Scrub 3D Exoskeleton Twin to Exact Timestamp (blocked during active Record) */
+export function jumpTo3DReplayTool(k: Kho, timeSec: number): boolean {
+  if (isRecordingActive(k) || k.phien_cu) return false;
   if (k.man !== 'replay') k.doiMan('replay');
   k.chay = false;
   k.tua(Math.max(0, timeSec));
   k.bao();
+  return true;
 }
 
 export interface GsrLogisticResult {
   model: string;
   equation: string;
+  ready: boolean;
   riseXpct: number;
   fluctYpct: number;
   logitZ: number;
   scorePct: number;
   thresholdPct: number;
+  sustainSec: number;
+  clearSec: number;
   sustained3sAlert: boolean;
+  emgGuardingRuleActive: boolean;
   pwmCommandPct: number;
   romShrinkDeg: number;
+  romShrinkMaxDeg: number;
   canHardStopMotor: false;
   lopoAuc: number;
   healthy42Auc: number;
   pt49Auc: number;
-  falseAlertsPerHr: number;
+  sourceCitation: string;
 }
 
-/** Tool 5: Embedded ESP32-S3 3-Coefficient GSR Logistic Model (matches Thesis Chapter 5 & Poster) */
-export function evaluateGsrLogisticTool(k: Kho, physics: PhysicsToolResult): GsrLogisticResult {
-  const excess = Math.max(0, physics.excessCurrentA ?? 0);
-  const emg = Math.max(0.8, physics.emgRatio ?? 1);
-  // Synchronized feature synthesis from current run state (discomfort -> GSR conductance rise & fluctuation)
-  let riseXpct = 1.2;
-  let fluctYpct = 1.4;
-  if (physics.verdict === 'KEO QUA MUC') {
-    riseXpct = Number(Math.min(18, 9.2 + excess * 12).toFixed(1));
-    fluctYpct = Number(Math.min(16, 7.6 + emg * 1.1).toFixed(1));
-  } else if (physics.verdict === 'KET CO KHI') {
-    riseXpct = Number(Math.min(15, 6.4 + excess * 9).toFixed(1));
-    fluctYpct = Number(Math.min(14, 5.2 + excess * 7).toFixed(1));
-  } else if (physics.verdict === 'CHUA RO') {
-    riseXpct = Number((5.8 + excess * 6).toFixed(1));
-    fluctYpct = Number((5.4 + emg * 0.9).toFixed(1));
-  } else if (physics.verdict === 'TU GONG') {
-    riseXpct = Number((3.6 + emg * 0.8).toFixed(1));
-    fluctYpct = Number((3.9 + emg * 0.7).toFixed(1));
-  } else if (physics.verdict === 'BI LANH') {
-    riseXpct = 2.1;
-    fluctYpct = 2.5;
-  } else {
-    // Baseline / normal slight oscillation
-    const wave = Number.isFinite(k.nay.goc) ? (Math.sin(k.nay.goc * 0.08) + 1) * 0.7 : 0.4;
-    riseXpct = Number((0.9 + wave).toFixed(1));
-    fluctYpct = Number((1.1 + wave * 0.8).toFixed(1));
-  }
-
-  const logitZ = Number((0.1975 * riseXpct + 0.1760 * fluctYpct - 1.1166).toFixed(4));
-  const scorePct = Number((100 / (1 + Math.exp(-logitZ))).toFixed(1));
-  const sustained3sAlert = scorePct >= 60;
+/** Tool 5: Authoritative ESP32-S3 3-Coefficient GSR Logistic Model (reads k.sl.cuoi directly — zero mismatch!) */
+export function evaluateGsrLogisticTool(k: Kho): GsrLogisticResult {
+  const s = k.sl.cuoi;
+  const ready = isGsrReady(k);
+  const riseXpct = ready ? Number(s!.tang.toFixed(2)) : 0;
+  const fluctYpct = ready ? Number(s!.dao.toFixed(2)) : 0;
+  const logitZ = Number((GSR_A * riseXpct + GSR_B * fluctYpct + GSR_C).toFixed(4));
+  const scorePct = ready ? Number((s!.xs * 100).toFixed(1)) : 0;
+  const sustained3sAlert = ready ? Boolean(s!.kho_chiu) : false;
+  const emgGuardingRuleActive = k.sl.tt.ly_do === 4;
 
   return {
-    model: 'ESP32-S3 Logistic (3 coeff)',
-    equation: 'z = 0.1975x + 0.1760y − 1.1166; S = 100/(1+e⁻ᶻ)',
+    model: 'ESP32-S3 Logistic (mo_hinh.json)',
+    equation: `z = ${GSR_A.toFixed(6)}x + ${GSR_B.toFixed(6)}y ${GSR_C.toFixed(6)}; p = 1/(1+e⁻ᶻ)`,
+    ready,
     riseXpct,
     fluctYpct,
     logitZ,
     scorePct,
-    thresholdPct: 60,
+    thresholdPct: Math.round(MOC * 100),
+    sustainSec: GIAY_BAO,
+    clearSec: GIAY_HET,
     sustained3sAlert,
-    pwmCommandPct: sustained3sAlert ? 40 : 60,
-    romShrinkDeg: sustained3sAlert ? 15 : 0,
+    emgGuardingRuleActive,
+    pwmCommandPct: k.sl.tt.muc_dung,
+    romShrinkDeg: k.sl.tt.bot,
+    romShrinkMaxDeg: BOT_NHIEU,
     canHardStopMotor: false,
     lopoAuc: 0.86,
     healthy42Auc: 0.80,
     pt49Auc: 0.55,
-    falseAlertsPerHr: 19,
+    sourceCitation: 'PainMonit (10 stitched 7-phase records) — Gouverneur et al., Scientific Data 11, 1051 (2024)',
   };
 }
 
 export const M4_PIN_HOLES = [30, 45, 60, 75, 90, 105];
 
-/** Tool 6: Switch Active Digital Twin Scenario */
+/** Tool 6: Switch Active Digital Twin Scenario (blocked during Record) */
 export function switchScenarioTool(k: Kho, scenarioCode: string): boolean {
+  if (isRecordingActive(k)) return false;
   const found = k.cacLuot().find((l) => l.ma === scenarioCode);
   if (!found) return false;
   k.chonMa(found.ma);
   return true;
 }
 
-/** Tool 7: Safely Apply M4 Mechanical Pin Preview (gated by Non-LLM Guardrail) */
+/** Tool 7: Agent-local M4 Pin Recommendation Preview (NEVER writes Web Serial datTam!) */
 export function applySafePinTool(
   k: Kho,
   pinDeg: number,
@@ -428,7 +441,7 @@ export function applySafePinTool(
       k,
       operatingPhase,
     );
-    return { applied: false, pinDeg: k.goc_chot, decision };
+    return { applied: false, pinDeg: getDisplayHardLimitDeg(k), decision };
   }
   let snapped = 30;
   for (let i = M4_PIN_HOLES.length - 1; i >= 0; i--) {
@@ -437,15 +450,13 @@ export function applySafePinTool(
       break;
     }
   }
-  k.datChot(snapped);
-  if (k.goc_dung >= snapped) k.datGocDung(Math.max(25, snapped - 10));
   return {
     applied: true,
     pinDeg: snapped,
     decision: {
       status: 'APPROVED',
-      effectiveAction: `PREVIEW_M4_PIN_${snapped}°`,
-      reasons: [`Snapped to valid 15° ROM disc M4 hole (${snapped}°).`],
+      effectiveAction: `PREVIEW_ONLY_M4_PIN_${snapped}° (no serial command sent)`,
+      reasons: [`Snapped to 15° ROM disc hole (${snapped}°). Physical pin must be set by operator.`],
     },
   };
 }
@@ -453,11 +464,12 @@ export function applySafePinTool(
 /** Tool 8: Export HK PDPO Zero-PII JSON Audit Bundle */
 export function exportAuditBundleTool(residentId: string, bundle: Record<string, unknown>): void {
   const payload = {
-    schema: 'arbiter-ai-re-audit-v1',
+    schema: 'arbiter-ai-re-audit-v3',
     team: 'Kore AI',
     competitionRef: 'OC-SS-1299',
     exportedAt: new Date().toISOString(),
     privacy: 'HK PDPO Cap. 486 — zero-PII, anonymized ID only, zero camera',
+    mlTrimRule: `BOT_MOI=${BOT_MOI}°/end, BOT_NHIEU=${BOT_NHIEU}°/end, MUC_CHAM=${MUC_CHAM}%`,
     residentId,
     ...bundle,
   };
@@ -465,7 +477,7 @@ export function exportAuditBundleTool(residentId: string, bundle: Record<string,
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `arbiter_v1_audit_${residentId.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
+  a.download = `arbiter_v3_audit_${residentId.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

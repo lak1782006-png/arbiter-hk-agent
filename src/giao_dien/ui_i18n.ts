@@ -4,9 +4,9 @@ import type { TinhHuong } from '../luat/co_che.ts';
 import type { Man } from '../nguon/kho.ts';
 
 export const MAN_LABEL: Record<Lang, Record<Man, string>> = {
-  en: { ai: 'AI', live: 'Live', replay: 'Replay', baseline: 'Baseline', setup: 'Setup' },
-  zh: { ai: 'AI', live: '即時', replay: '回放', baseline: '基線', setup: '設定' },
-  vi: { ai: 'AI', live: 'Live', replay: 'Replay', baseline: 'Baseline', setup: 'Setup' },
+  en: { live: 'Live', ai: 'AI', signals: 'Signals', arm: 'Arm', record: 'Record', baseline: 'Baseline', replay: 'Replay', wiring: 'Wiring', setup: 'Setup' },
+  zh: { live: '即時', ai: 'AI', signals: '訊號', arm: '手臂', record: '錄製', baseline: '基線', replay: '回放', wiring: '接線', setup: '設定' },
+  vi: { live: 'Live', ai: 'AI', signals: 'Signals', arm: 'Arm', record: 'Record', baseline: 'Baseline', replay: 'Replay', wiring: 'Wiring', setup: 'Setup' },
 };
 
 export const KIEU_LABEL: Record<Lang, Record<1 | 2 | 3, string>> = {

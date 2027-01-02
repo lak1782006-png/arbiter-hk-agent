@@ -1,7 +1,8 @@
 // CAP_USB.TS - NỐI MẠCH BẰNG CÁP USB (Web Serial của Chrome và Edge)
-// Mạch phải đang chạy chương trình bàn thử. Tốc độ 115200. Không kéo DTR và RTS, nếu không mạch kẹt ở chế độ chờ nạp.
+// Mạch phải đang chạy bản 02d. Tốc độ 115200. Mỗi giây web gửi một chữ w để mạch biết web còn mở.
+// Không kéo DTR và RTS, nếu không mạch kẹt ở chế độ chờ nạp.
 
-import { docDong, type DongSo } from '../luat/doc_so_do.ts';
+import { docDongH, docDongP, docDongT, type DongH, type DongP, type DongT } from '../luat/doc_so_do.ts';
 
 /** Phần của Web Serial mà app dùng. Khai báo ở đây để mạch giả lúc thử cũng làm theo đúng mẫu này. */
 export interface CongNoi {
@@ -16,7 +17,9 @@ export interface CongNoi {
 export type TinhTrangCap = 'chua noi' | 'dang noi' | 'da noi' | 'mat ket noi';
 
 export interface NgheMach {
-  dongSo(d: DongSo): void;             // một dòng số tốt
+  dongT(d: DongT): void;               // số đổi nhanh, 100 dòng mỗi giây
+  dongH(d: DongH, moiGiay: boolean): void;   // học máy và tình trạng. moiGiay: dòng H đều đặn, không phải dòng K sau khi bấm phím
+  dongP(d: DongP): void;               // hành trình, tầm tập, góc thật
   loiBao(chu: string): void;           // dòng bắt đầu bằng # là lời báo của mạch
   dongHong(chu: string): void;         // dòng thiếu cột, bị cắt ngang, hoặc lời của chương trình khác
   doiTinhTrang(t: TinhTrangCap, loi?: string): void;
@@ -30,13 +33,14 @@ export class CapUsb {
   private docGia: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private vietGia: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private muonNgat = false;
+  private nhip: ReturnType<typeof setInterval> | null = null;
 
   constructor(private nghe: NgheMach) {}
 
   get dangNoi(): boolean { return this.vietGia !== null; }
 
   /** Mở hộp chọn cổng của trình duyệt rồi nối. Phải gọi từ một cú bấm chuột của người dùng. */
-  async noi(gocDung: number): Promise<void> {
+  async noi(): Promise<void> {
     if (this.cong) return;
     this.muonNgat = false;
     this.nghe.doiTinhTrang('dang noi');
@@ -50,12 +54,13 @@ export class CapUsb {
       await this.cong.setSignals({ requestToSend: false });
       this.vietGia = this.cong.writable!.getWriter();
       void this.docMai();
-      await this.gui(`c${gocDung}\n`);                    // báo góc dừng. Mạch trả lời bằng mấy dòng có dấu #
+      await this.gui('w');
+      this.nhip = setInterval(() => void this.gui('w'), 1000);
     } catch (e) {
       const ten = (e as DOMException).name;
       await this.dong();
       this.nghe.doiTinhTrang('chua noi', ten === 'NotFoundError' ? 'Bạn chưa chọn cổng nào.'
-        : ten === 'NetworkError' || ten === 'InvalidStateError' ? 'Cổng đang bận. Hãy đóng Serial Monitor, file c7 và tab khác của app, rồi thử lại.'
+        : ten === 'NetworkError' || ten === 'InvalidStateError' ? 'Cổng đang bận. Hãy đóng Serial Monitor và tab khác của web, rồi thử lại.'
           : 'Không mở được cổng: ' + (e as Error).message);
     }
   }
@@ -97,9 +102,10 @@ export class CapUsb {
   private nhanDong(s: string): void {
     if (!s || this.muonNgat) return;                       // đã bấm ngắt thì các dòng còn sót lại bỏ qua
     if (s.startsWith('#')) return this.nghe.loiBao(s.slice(1).trim());
-    const d = docDong(s);
-    if (d) this.nghe.dongSo(d);
-    else if (!s.startsWith('ms,')) this.nghe.dongHong(s);
+    const t = s.startsWith('T,') ? docDongT(s) : null; if (t) return this.nghe.dongT(t);
+    const h = /^[HK],/.test(s) ? docDongH(s) : null; if (h) return this.nghe.dongH(h, s[0] === 'H');
+    const p = s.startsWith('P,') ? docDongP(s) : null; if (p) return this.nghe.dongP(p);
+    this.nghe.dongHong(s);
   }
 
   /** Gửi phím cho mạch. Chưa nối thì không gửi gì. */
@@ -117,6 +123,7 @@ export class CapUsb {
   private async dong(): Promise<void> {
     const c = this.cong;
     this.cong = null;
+    if (this.nhip !== null) { clearInterval(this.nhip); this.nhip = null; }
     try { this.docGia?.releaseLock(); } catch { /* đã nhả */ }
     try { this.vietGia?.releaseLock(); } catch { /* đã nhả */ }
     this.docGia = null; this.vietGia = null;
@@ -125,13 +132,14 @@ export class CapUsb {
 }
 
 /**
- * GIỮ NÚT THÌ CHẠY. Còn giữ thì cứ 60 ms gửi một chữ g (gập) hoặc u (duỗi). Nhả ra là ngừng gửi.
+ * GIỮ NÚT THÌ CHẠY. Còn giữ thì cứ 60 ms gửi một chữ: g gập, u duỗi, t tập ra vào liên tục, c đo hành trình. Nhả ra là ngừng gửi.
  * Mạch không thấy chữ nào trong 0,2 giây thì tự dừng xi lanh.
  * Rời cửa sổ, đổi tab, mất chuột: ngừng gửi ngay.
  */
+export type PhimGiu = 'g' | 'u' | 't' | 'c';
 export class GiuDeChay {
   private dongHo: ReturnType<typeof setInterval> | null = null;
-  dang: 'g' | 'u' | null = null;
+  dang: PhimGiu | null = null;
 
   constructor(private gui: (c: string) => void, private doi: () => void) {
     addEventListener('blur', this.nha);
@@ -142,7 +150,7 @@ export class GiuDeChay {
     addEventListener('contextmenu', this.nha);
   }
 
-  giu(chu: 'g' | 'u'): void {
+  giu(chu: PhimGiu): void {
     if (this.dang === chu) return;
     this.nha();
     if (!document.hasFocus()) return;                        // cửa sổ khác đang ở trước: không chạy

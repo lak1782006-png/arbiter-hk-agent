@@ -8,7 +8,6 @@ import {
   applySafePinTool,
   checkSafetyGuardrailTool,
   evaluateGsrLogisticTool,
-  jumpTo3DReplayTool,
   runBiosignalBenchmarkTool,
   runPhysics4QuadrantTool,
   switchScenarioTool,
@@ -127,7 +126,7 @@ export interface TwinAction {
   timeSec?: number;
   scenarioCode?: string;
   pinDeg?: number;
-  tab?: 'agents' | 'chat' | 'memory' | 'soap' | 'redteam';
+  tab?: 'copilot' | 'clinical' | 'safety';
   label?: string;
 }
 
@@ -206,18 +205,20 @@ export function runMultiAgentPipeline(
 
   // Agent 1 — Physics & Biosignal Verifier (+ Embedded ESP32-S3 GSR Logistic Model)
   const physics = runPhysics4QuadrantTool(k);
-  const gsr = evaluateGsrLogisticTool(k, physics);
+  const gsr = evaluateGsrLogisticTool(k);
   const benchmark = runBiosignalBenchmarkTool(resident.id);
   const d1 = Math.max(1, Math.round(performance.now() - t0));
 
   const step1Summary = physics.hasBaseline
-    ? `Verdict: ${physics.verdict} · ΔI=${physics.excessCurrentA ?? 0}A · EMG=${physics.emgRatio ?? 1}× · GSR=${gsr.scorePct.toFixed(1)}% (PWM ${gsr.pwmCommandPct}%)`
+    ? `Verdict: ${physics.verdict} · ΔI=${physics.excessCurrentA ?? 0}A · EMG=${physics.emgRatio ?? 1}× · GSR=${gsr.ready ? `${gsr.scorePct.toFixed(1)}%` : 'warming'} (PWM ${gsr.pwmCommandPct}%)`
     : 'Baseline missing — refused to assert Normal state.';
 
   // Agent 2 — Ambiguity Resolver & Caregiver Copilot
   const needsHumanTriage =
     physics.verdict === 'CHUA RO' ||
     physics.verdict === 'KEO QUA MUC' ||
+    gsr.sustained3sAlert ||
+    gsr.emgGuardingRuleActive ||
     physics.uncertainty !== 'LOW';
   const mergedAssessment = resolveMergedAssessment(physics, triage, lang);
 
@@ -233,7 +234,7 @@ export function runMultiAgentPipeline(
           peakAngleDeg: physics.angleDeg,
           maxExcessA: physics.excessCurrentA ?? 0,
           emgRatio: physics.emgRatio ?? 1,
-          pinUsedDeg: k.goc_chot,
+          pinUsedDeg: physics.hardwarePinDeg,
           nrsReported: triage?.nrs ?? null,
           caregiverNote: '',
         }]
@@ -273,8 +274,8 @@ export function runMultiAgentPipeline(
     ? `照顧者已完成問診（匿名編號 ${resident.id}）：綁帶壓迫=${triage.strapPinching}，主動發力=${triage.voluntaryTension}，不適評分 NRS ${triage.nrs}/9。`
     : `尚未提交照顧者問診，待為 ${resident.id} 確認不適評分（NRS 0–9）。`;
 
-  const objectiveEn = `[${physics.sourceType}] Deterministic co_che.ts verdict: ${stateEn}. First event: ${firstEvt}. Max ΔI: ${physics.excessCurrentA ?? 0} A. Peak EMG ratio: ${physics.emgRatio ?? 1}× baseline. ESP32-S3 GSR logistic: ${gsr.scorePct.toFixed(1)}% (threshold 60%/3s → PWM ${gsr.pwmCommandPct}%, ROM −${gsr.romShrinkDeg}°; LOPO AUC ${gsr.lopoAuc.toFixed(2)} / 42 healthy ${gsr.healthy42Auc.toFixed(2)} / 49 PT ${gsr.pt49Auc.toFixed(2)}). Comfort arc: ${rangeStr}. M4 pin: ${physics.hardwarePinDeg}°, SW stop: ${physics.softwareStopDeg}°. Cohort ref (${benchmark.id}): EMG flex ${benchmark.emgActivationOnLightFlexPct}%, LOSO AUC ${benchmark.losoLogisticAuc.toFixed(2)} (vs clock-leak ${benchmark.clockLeakAuc.toFixed(2)}).`;
-  const objectiveZh = `[${physics.sourceType}] 物理核心驗證結果：${stateZh}。首個異常：${firstEvt}。最大額外電流：${physics.excessCurrentA ?? 0} A。EMG 峰值：基線 ${physics.emgRatio ?? 1} 倍。ESP32-S3 GSR 模型：${gsr.scorePct.toFixed(1)}%（門檻 60%/3s → PWM ${gsr.pwmCommandPct}%，收窄 −${gsr.romShrinkDeg}°）。舒適角度範圍：${rangeStr}。M4 限位銷：${physics.hardwarePinDeg}°，軟限位：${physics.softwareStopDeg}°。`;
+  const objectiveEn = `[${physics.sourceType}] Deterministic co_che.ts verdict: ${stateEn}. First event: ${firstEvt}. Max ΔI: ${physics.excessCurrentA ?? 0} A. Peak EMG ratio: ${physics.emgRatio ?? 1}× baseline. ESP32-S3 GSR logistic: ${gsr.ready ? `${gsr.scorePct.toFixed(1)}%` : 'warming'} (threshold 60%/3s → PWM ${gsr.pwmCommandPct}%, ROM −${gsr.romShrinkDeg}°/end; max −20°/end; LOPO AUC ${gsr.lopoAuc.toFixed(2)} on 10 stitched 7-phase records / ${gsr.healthy42Auc.toFixed(2)} healthy / ${gsr.pt49Auc.toFixed(2)} chronic pain). Comfort arc: ${rangeStr}. Travel limit: ${physics.hardwarePinDeg}°, SW stop: ${physics.softwareStopDeg}°. Ref: Gouverneur et al., Scientific Data 11, 1051 (2024).`;
+  const objectiveZh = `[${physics.sourceType}] 物理核心驗證結果：${stateZh}。首個異常：${firstEvt}。最大額外電流：${physics.excessCurrentA ?? 0} A。EMG 峰值：基線 ${physics.emgRatio ?? 1} 倍。ESP32-S3 GSR 模型：${gsr.ready ? `${gsr.scorePct.toFixed(1)}%` : '採集中'}（門檻 60%/3s → PWM ${gsr.pwmCommandPct}%，每端收窄 −${gsr.romShrinkDeg}°）。舒適角度範圍：${rangeStr}。限位：${physics.hardwarePinDeg}°，軟限位：${physics.softwareStopDeg}°。`;
 
   const assessmentEn = `Non-diagnostic discomfort evidence: ${stateEn}. Epistemic uncertainty: ${physics.uncertainty}. ${physics.uncertaintyReasons[0] ?? 'All primary signals inside verified bounds.'}`;
   const assessmentZh = `非診斷性不適跡象：${stateZh}。認知不確定性：${physics.uncertainty}。${physics.uncertaintyReasons.length > 0 ? '建議結合照顧者觀察覆核。' : '主要感測訊號處於已驗證範圍。'}`;
@@ -389,21 +390,18 @@ export function applyValidatedTwinActions(
   k: Kho,
   actions: TwinAction[] | undefined,
   operatingPhase: OperatingPhase,
-  onOpenTab?: (tab: 'agents' | 'chat' | 'memory' | 'soap' | 'redteam') => void,
+  onOpenTab?: (tab: 'copilot' | 'clinical' | 'safety') => void,
 ): string[] {
   const notes: string[] = [];
   if (!Array.isArray(actions) || actions.length === 0) return notes;
   for (const act of actions) {
-    if (act.type === 'scrub_3d_replay' && typeof act.timeSec === 'number') {
-      jumpTo3DReplayTool(k, act.timeSec);
-      notes.push(`Scrubbed 3D → t=${act.timeSec.toFixed(1)}s`);
-    } else if (act.type === 'switch_scenario' && act.scenarioCode) {
+    if (act.type === 'switch_scenario' && act.scenarioCode) {
       if (switchScenarioTool(k, act.scenarioCode)) {
         notes.push(`Switched → ${act.label || act.scenarioCode}`);
       }
     } else if (act.type === 'preview_m4_pin' && typeof act.pinDeg === 'number') {
       const res = applySafePinTool(k, act.pinDeg, operatingPhase);
-      notes.push(res.applied ? `M4 pin → ${res.pinDeg}°` : `M4 pin blocked (${res.decision.status})`);
+      notes.push(res.applied ? `Pin preview → ${res.pinDeg}°` : `Pin blocked (${res.decision.status})`);
     } else if (act.type === 'open_tab' && act.tab && onOpenTab) {
       onOpenTab(act.tab);
       notes.push(`Opened ${act.tab}`);
@@ -528,8 +526,8 @@ export async function sendAgentChatTurn(params: {
           runLabel: k.luot.ten,
           runCode: k.luot.ma,
           currentAngleDeg: Number.isFinite(k.nay.goc) ? Number(k.nay.goc.toFixed(1)) : null,
-          hardwarePinDeg: k.goc_chot,
-          softwareStopDeg: k.goc_dung,
+          hardwarePinDeg: report.physics.hardwarePinDeg,
+          softwareStopDeg: report.physics.softwareStopDeg,
           recommendedPinDeg: report.recommendedPinDeg,
           recommendedPinReason: report.recommendedPinReason,
           physics: report.physics,

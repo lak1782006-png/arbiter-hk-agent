@@ -18,9 +18,12 @@ export function chotB(g: number): [number, number] {
 }
 export const daiXiLanh = (g: number): number => { const [x, y] = chotB(g); return Math.hypot(x - CHOT_A[0], y - CHOT_A[1]); };
 
+/** Tên các chi tiết, đúng thứ tự trong khung_v2.json. Giá thử không hiện nên để trống. */
+export const CHI_TIET: string[] = khung.chi_tiet.map((c) => (c.khoi === 'gia' || /^(Đầu|Động cơ|Đầu dây|Ốc và nẹp)/.test(c.ten) ? '' : c.ten));
+
 export type VatLieu = 'nhua' | 'kim' | 'vo' | 'nhom' | 'vanh' | 'ghim' | 'kimchi';
-/** nho: ốc, nẹp nhỏ. Kiểu 2 không vẽ, vì vẽ nét thì chỉ ra nét vụn. */
-export interface ChiTiet { ten: string; khoi: string; vl: VatLieu; luoi: T.Mesh; bay: T.Vector3; ma: number; nho: boolean }
+/** bay: hướng và quãng đường tháo chi tiết ra. giua: tâm của chi tiết, để gắn tên. */
+export interface ChiTiet { ten: string; khoi: string; vl: VatLieu; luoi: T.Mesh; bay: T.Vector3; giua: T.Vector3 }
 
 /** Khung tay: phần đứng yên (tren, gia), cẳng tay (duoi), vỏ và ty xi lanh. */
 export class KhungTay {
@@ -31,15 +34,16 @@ export class KhungTay {
   async tai(url: string): Promise<void> {
     const buf = await (await fetch(url)).arrayBuffer();
     for (const k of ['tren', 'gia', 'duoi', 'vo', 'ty']) { this.khoi[k] = new T.Group(); this.nhom.add(this.khoi[k]); }
-    khung.chi_tiet.forEach((c, i) => {
+    khung.chi_tiet.forEach((c) => {
       const h = new T.BufferGeometry();
       h.setAttribute('position', new T.BufferAttribute(new Float32Array(buf, c.vi_tri, c.diem * 3), 3));
       h.setAttribute('normal', new T.BufferAttribute(new Float32Array(buf, c.phap, c.diem * 3), 3));
       h.setIndex(new T.BufferAttribute(new Uint32Array(buf, c.chi_so, c.tam_giac * 3), 1));
+      h.computeBoundingBox();
       const luoi = new T.Mesh(h);
       luoi.castShadow = luoi.receiveShadow = true;
       this.khoi[c.khoi].add(luoi);
-      this.chiTiet.push({ ten: c.ten, khoi: c.khoi, vl: c.vl as VatLieu, luoi, bay: new T.Vector3(...c.bay), ma: i + 1, nho: !!(c as { nho?: boolean }).nho });
+      this.chiTiet.push({ ten: c.ten, khoi: c.khoi, vl: c.vl as VatLieu, luoi, bay: new T.Vector3(...c.bay), giua: h.boundingBox!.getCenter(new T.Vector3()) });
     });
   }
 
@@ -60,10 +64,13 @@ export class KhungTay {
       c.luoi.position.copy(c.bay).multiplyScalar(e);
     });
   }
+
+  /** Tách rời để xem từng chi tiết: k từ 0 (đã ráp) tới 1. Dạt ra theo hướng tháo, nhưng chỉ một quãng ngắn. */
+  tachRoi(k: number): void { this.chiTiet.forEach((c) => { const d = c.bay.length() || 1; c.luoi.position.copy(c.bay).multiplyScalar((Math.min(d, 95) / d) * k); }); }
 }
 
-// ===== VÀNH CHIA ĐỘ: phóng to từ đĩa chặn góc thật (16_DiaGioiHan_ROM), lỗ cách nhau 15 độ =====
-export const VANH = { trong: 249, ngoai: 298, lo: 257.5, so: 276.5, G0: -4.5, G1: 109.5, LO: [0, 15, 30, 45, 60, 75, 90, 105] };
+// ===== VÀNH CHIA ĐỘ: thước đo góc quanh khuỷu, 0 là duỗi thẳng =====
+export const VANH = { trong: 249, ngoai: 298, so: 270, G0: -4.5, G1: 124.5, LO: [0, 15, 30, 45, 60, 75, 90, 105, 120] };
 export const R0 = 305, KI = 62;
 
 /** Dòng điện thành khoảng cách tới tâm. Tới 1,5 A thì đều. Trên đó thì ép dần, để 3,2 A vẫn nằm trong hình. */
@@ -77,7 +84,6 @@ export function taoVanh(): T.Mesh {
   for (let i = 0; i <= n; i++) { const [x, y] = cucTo(d(i), VANH.ngoai); if (i) s.lineTo(x, y); else s.moveTo(x, y); }
   for (let i = n; i >= 0; i--) s.lineTo(...cucTo(d(i), VANH.trong));
   s.closePath();
-  for (const g of VANH.LO) { const p = new T.Path(); p.absarc(...cucTo(g, VANH.lo), 3.7, 0, Math.PI * 2, true); s.holes.push(p); }
   const h = new T.ExtrudeGeometry(s, { depth: 3.4, bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.7, bevelSegments: 2, curveSegments: 20 });
   h.translate(0, 0, -1.7);
   const m = new T.Mesh(h);
@@ -88,25 +94,13 @@ export function taoVanh(): T.Mesh {
 /** Vạch chia trên vành: 15 độ dài, 5 độ vừa, 2,5 độ ngắn. */
 export function taoVach(vl: T.Material): T.Mesh {
   const v: number[] = [], ix: number[] = [];
-  for (let g = 0; g <= 105.01; g += 2.5) {
+  for (let g = 0; g <= 120.01; g += 2.5) {
     const l = g % 15 === 0 ? 8 : g % 5 === 0 ? 5.5 : 3.2, w = g % 15 === 0 ? 0.75 : 0.42, [tx, ty] = [Math.cos(rad(g)), Math.sin(rad(g))], o = v.length / 3;
     for (const [r, s] of [[VANH.ngoai - 1, -1], [VANH.ngoai - 1, 1], [VANH.ngoai - 1 - l, -1], [VANH.ngoai - 1 - l, 1]]) { const [x, y] = cucTo(g, r); v.push(x + tx * w * s, y + ty * w * s, 2.6); }
     ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
   }
   const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(v, 3)); h.setIndex(ix);
   return new T.Mesh(h, vl);
-}
-
-/** Ghim chốt M4: thân tròn, mũ có lỗ lục giác. Cắm vào lỗ trên vành để chặn góc. */
-export function taoGhim(): T.Mesh {
-  const mu = new T.Shape(); mu.absarc(0, 0, 5.1, 0, Math.PI * 2, false);
-  const lg = new T.Path(); for (let i = 0; i <= 6; i++) { const a = (i * Math.PI) / 3; if (i) lg.lineTo(Math.cos(a) * 2.4, Math.sin(a) * 2.4); else lg.moveTo(2.4, 0); } mu.holes.push(lg);
-  const h = new T.ExtrudeGeometry(mu, { depth: 5.5, bevelEnabled: true, bevelThickness: 0.8, bevelSize: 0.8, bevelSegments: 2, curveSegments: 28 });
-  h.translate(0, 0, 3.6);
-  const m = new T.Mesh(h);
-  const day = new T.Mesh(new T.CylinderGeometry(3.5, 3.5, 17, 24).rotateX(Math.PI / 2).translate(0, 0, -3.5));
-  m.add(day); m.castShadow = day.castShadow = true;
-  return m;
 }
 
 // ===== DẢI VẼ SỐ LIỆU =====
