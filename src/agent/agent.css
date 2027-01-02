@@ -1,10 +1,36 @@
 /* AGENT.CSS — Whisper-Quiet Swiss Studio Glass UI for ARBITER Supervisor v3.0
    Matches the final 9-screen silver palette (#d9dee1 · #14171a · #d9340e · Be Vietnam Pro). */
 
-.ag-lang-top {
+.ag-top-tools {
   position: absolute;
   right: calc(var(--u) * 5);
   top: calc(var(--u) * 5.6);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  z-index: 9;
+}
+.ag-clinic-btn {
+  border: 1px solid rgba(20, 23, 26, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+  color: #14171a;
+  font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  font-size: max(10.5px, calc(var(--u) * 0.90));
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.ag-clinic-btn:hover {
+  background: #14171a;
+  color: #fff;
+  border-color: #14171a;
+}
+.ag-lang-top {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
@@ -13,8 +39,6 @@
   border: 1px solid rgba(20, 23, 26, 0.10);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  pointer-events: auto;
-  z-index: 9;
 }
 .ag-lang-top button {
   border: 0;

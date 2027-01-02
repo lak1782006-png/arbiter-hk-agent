@@ -356,6 +356,7 @@ function buildSystemInstruction(ctx) {
     `5. Be scientifically honest: ESP32-S3 GSR logistic regression (mo_hinh.json: A=0.197491, B=0.175965, C=-1.116623) trained on 10 stitched 7-phase PainMonit records (Gouverneur et al., Scientific Data 11, 1051, 2024) achieved LOPO AUC 0.86 (10 stitched records), 0.80 (42 unseen healthy subjects), and 0.55 (chronic pain patients — near chance). ML only softens PWM (60%→40%) and trims ROM (−10°/end, max −20°/end), NEVER auto-starts or hard-stops. 5s EMG guarding is a hand-crafted rule, not ML.`,
     `6. Current operating phase: ${ctx.operatingPhase === 'phase2_supervised' ? 'Phase 2 Supervised (protective actions only)' : 'Phase 1 Shadow Mode (read-only advisory)'}.`,
     `7. Available simulation/replay scenarios for switch_scenario: ${scenariosText || 'none'}.`,
+    ...(ctx.voiceMode ? [`8. VOICE LIVE MODE: Answer in 2 short, warm, natural spoken sentences (no markdown bullets, tables, backticks, or raw code blocks), ready to be read aloud immediately.`] : []),
   ].join('\n');
 }
 
@@ -716,7 +717,7 @@ export function handleMcpManifest() {
 export function handleAgentHealth() {
   return {
     status: 'ok',
-    version: '3.0.0',
+    version: '3.5.0',
     ref: 'OC-SS-1299',
     team: 'Kore AI',
     harness: HARNESS_META,
@@ -724,12 +725,105 @@ export function handleAgentHealth() {
       scnet: Boolean(process.env.SCNET_API_KEY && process.env.SCNET_BASE_URL),
       gemini: Boolean(process.env.GEMINI_API_KEY),
       openai: Boolean(process.env.OPENAI_API_KEY),
+      tts: Boolean(process.env.GEMINI_API_KEY),
       localFallback: true,
     },
     defaultGeminiModel: DEFAULT_GEMINI_MODEL,
+    defaultTtsModel: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts',
     defaultOpenAiModel: process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
     mcpToolCount: getToolDefinitions().length,
   };
+}
+
+function pcmToWavBase64(pcmBase64, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  const pcm = Buffer.from(pcmBase64, 'base64');
+  const byteRate = sampleRate * channels * (bitsPerSample / 8);
+  const blockAlign = channels * (bitsPerSample / 8);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]).toString('base64');
+}
+
+function stripForSpeech(raw) {
+  return String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_`#>~•|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 380);
+}
+
+export async function handleAgentTts(payload) {
+  const body = payload && typeof payload === 'object' ? payload : {};
+  const text = stripForSpeech(body.text);
+  if (!text) return { ok: false, fallback: 'browser_speech', reason: 'Empty text' };
+  const apiKey = String(body.runtimeGeminiKey || process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return { ok: false, fallback: 'browser_speech', reason: 'GEMINI_API_KEY not configured' };
+
+  const lang = body.lang === 'zh' || body.lang === 'vi' ? body.lang : 'en';
+  const langCode = lang === 'zh' ? 'zh-HK' : lang === 'vi' ? 'vi-VN' : 'en-US';
+  const voice = String(body.voice || 'Aoede');
+  const candidates = [
+    process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts',
+    'gemini-3.8-flash-tts',
+    'gemini-2.5-flash-preview-tts',
+  ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+
+  const ai = new GoogleGenAI({ apiKey });
+  let lastErr = '';
+  for (const model of candidates) {
+    try {
+      const interaction = await ai.interactions.create({
+        model,
+        input: text,
+        response_modalities: ['audio'],
+        generation_config: {
+          speech_config: [{ voice, language: langCode }],
+        },
+      });
+      let audioBlock = null;
+      const steps = Array.isArray(interaction.steps) ? interaction.steps : [];
+      for (const st of steps) {
+        if (st.type === 'model_output' && Array.isArray(st.content)) {
+          for (const c of st.content) {
+            if (c.type === 'audio' && (c.data || c.audio_base64 || c.bytes)) {
+              audioBlock = c;
+              break;
+            }
+          }
+        }
+        if (audioBlock) break;
+      }
+      if (!audioBlock) {
+        lastErr = `${model}: no audio block returned`;
+        continue;
+      }
+      const rawData = audioBlock.data || audioBlock.audio_base64 || audioBlock.bytes;
+      const mimeRaw = String(audioBlock.mime_type || audioBlock.mimeType || 'audio/wav').toLowerCase();
+      if (mimeRaw.includes('pcm') || mimeRaw.includes('l16')) {
+        const rateMatch = mimeRaw.match(/rate=(\d+)/);
+        const sr = rateMatch ? Number(rateMatch[1]) : 24000;
+        return { ok: true, audioBase64: pcmToWavBase64(rawData, sr), mimeType: 'audio/wav', model, voice };
+      }
+      return { ok: true, audioBase64: rawData, mimeType: mimeRaw || 'audio/wav', model, voice };
+    } catch (err) {
+      lastErr = `${model}: ${err?.message || String(err)}`.slice(0, 200);
+    }
+  }
+  return { ok: false, fallback: 'browser_speech', reason: lastErr || 'TTS unavailable' };
 }
 
 export async function handleAgentChat(payload) {

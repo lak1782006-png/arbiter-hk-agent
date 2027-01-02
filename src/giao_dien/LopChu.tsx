@@ -118,7 +118,7 @@ function NhanCanh({ k, lang }: { k: Kho; lang: Lang }) {
 /** Phải cùng thứ tự với dauChan trong ban_mach.ts: các chân nhỏ của từng món trước, rồi tới 6 cọc điện lớn. */
 const CHAN_MON = [...CAC_MON.flatMap((m) => m.chan.filter((c) => c.den).map((c) => c.chan.split(' ')[0])), 'VIN+', 'VIN−', 'M+', 'M−', 'B+', 'B−'];
 
-export function LopChu({ doiMan }: { doiMan: (f: () => void) => void }): ReactNode {
+export function LopChu({ doiMan, onOpenClinic }: { doiMan: (f: () => void) => void; onOpenClinic?: () => void }): ReactNode {
   const k = dungKho(), lang = useLang(), tx = T9[lang], man = k.man, phien = man === 'replay' && !!k.phien_cu, tat = k.trang_thai === 'chua co mau' || k.trang_thai === 'dang doi' || (k.nguon === 'truc_tiep' && man === 'live' && k.cap !== 'da noi'), [chinh, phu] = cau(k, lang), matCau = matMach(k);
   const laLa = (man === 'live' || (man === 'replay' && !phien)) && !matCau && k.trang_thai === 'da chot' && k.ket_luan !== 'BINH THUONG', aiLa = man === 'ai' && !matCau && ((k.sl.daCo === 20 && !!k.sl.cuoi?.kho_chiu) || (!k.xem_cach_tinh && k.sl.tt.ly_do === 4));
   const o = (k.nay.nang ? 2 : 0) + (k.nay.gong ? 1 : 0), g = k.ghi, coOGhi = man !== 'record' && (g.tt === 'chay' || g.tt === 'nghi' || (g.tt === 'xong' && !g.da_tai)), cach = man === 'ai' && k.xem_cach_tinh;
@@ -129,10 +129,17 @@ export function LopChu({ doiMan }: { doiMan: (f: () => void) => void }): ReactNo
         <nav className="man o" aria-label="Screens">{NHOM_MAN.map((n, i) => <div key={i}>{n.map((m) => <button key={m} title={`F${CAC_MAN.indexOf(m) + 1}`} aria-current={man === m} onClick={() => doiMan(() => k.doiMan(m))}><s />{MAN9_LABEL[lang][m]}</button>)}</div>)}</nav>
         <p className={`nguon o ${k.sl.phat.dang || k.nguon !== 'truc_tiep' ? 'mo_phong' : ''}`}>{nguonChu(k, lang)}</p>
         {man !== 'record' && <OGhi k={k} sang={() => doiMan(() => k.doiMan('record'))} />}
-        <div className="ag-lang-top" role="group" aria-label="Language">
-          {([['en', 'EN'], ['zh', '繁中'], ['vi', 'VI']] as const).map(([code, lbl]) => (
-            <button key={code} type="button" aria-pressed={lang === code} onClick={() => setLang(code)}>{lbl}</button>
-          ))}
+        <div className="ag-top-tools">
+          {onOpenClinic && (
+            <button type="button" className="ag-clinic-btn" onClick={onOpenClinic}>
+              {lang === 'zh' ? '院舍視圖' : lang === 'vi' ? 'Phòng khám' : 'Clinic'}
+            </button>
+          )}
+          <div className="ag-lang-top" role="group" aria-label="Language">
+            {([['en', 'EN'], ['zh', '繁中'], ['vi', 'VI']] as const).map(([code, lbl]) => (
+              <button key={code} type="button" aria-pressed={lang === code} onClick={() => setLang(code)}>{lbl}</button>
+            ))}
+          </div>
         </div>
         {man !== 'replay' && !coOGhi && <p className="goi-y">{tx.dragHint}</p>}
 

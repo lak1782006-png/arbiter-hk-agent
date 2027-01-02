@@ -1,5 +1,5 @@
-// MAIN.TSX — Final 9-screen Digital Twin + ARBITER AI Agent v3.0 (mounted outside .vo-lop).
-import { StrictMode, useLayoutEffect, useRef, useState } from 'react';
+// MAIN.TSX — Final 9-screen Digital Twin + ARBITER v3.5 (Intro, Bot Pet Guide, Live Voice, Clinic Console & Agent Drawer).
+import { StrictMode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
@@ -8,6 +8,10 @@ import './giao_dien/chung.css';
 import './giao_dien/kieu1.css';
 import './giao_dien/man_moi.css';
 import { AgentCopilotDrawer } from './agent/AgentCopilotDrawer.tsx';
+import { ArbiterPet } from './agent/ArbiterPet.tsx';
+import { ClinicModal } from './agent/ClinicModal.tsx';
+import { IntroSplash } from './agent/IntroSplash.tsx';
+import { LiveVoiceOverlay } from './agent/LiveVoiceOverlay.tsx';
 import { useLang } from './agent/langStore.ts';
 import { Canh } from './canh/canh.ts';
 import { dangKhoa } from './giao_dien/CacMan.tsx';
@@ -48,6 +52,16 @@ function UngDung() {
   const manCu = useRef(k.man);
   const [xepSan, datXepSan] = useState(true);
 
+  const [introKey, setIntroKey] = useState(0);
+  const [introDone, setIntroDone] = useState(false);
+  const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
+  const [clinicOpen, setClinicOpen] = useState(false);
+  const [petVisible, setPetVisible] = useState(true);
+  const [selectedResidentId, setSelectedResidentId] = useState('RCHE-N2');
+  const [drawerOpenTick, setDrawerOpenTick] = useState(0);
+
+  const handleIntroDone = useCallback(() => setIntroDone(true), []);
+
   useLayoutEffect(() => {
     void sanSang.then(() => {
       datXepSan(false);
@@ -70,9 +84,58 @@ function UngDung() {
   return (
     <>
       <div className="vo-lop" ref={(e) => noi.dangKy(e)}>
-        <LopChu doiMan={(f) => { noi.nhoCho(); f(); }} />
+        <LopChu
+          doiMan={(f) => { noi.nhoCho(); f(); }}
+          onOpenClinic={() => setClinicOpen(true)}
+        />
       </div>
-      <AgentCopilotDrawer />
+
+      <AgentCopilotDrawer
+        selectedResidentId={selectedResidentId}
+        onSelectResident={setSelectedResidentId}
+        onOpenLiveVoice={() => setLiveVoiceOpen(true)}
+        onReplayIntro={() => {
+          setIntroDone(false);
+          setIntroKey((n) => n + 1);
+        }}
+        petVisible={petVisible}
+        onTogglePet={() => setPetVisible((v) => !v)}
+        externalOpenRequest={drawerOpenTick}
+      />
+
+      {introDone && !liveVoiceOpen && !clinicOpen && (
+        <ArbiterPet
+          lang={lang}
+          hidden={!petVisible}
+          onHide={() => setPetVisible(false)}
+          onOpenLiveVoice={() => setLiveVoiceOpen(true)}
+          onOpenClinic={() => setClinicOpen(true)}
+          onOpenAgent={() => setDrawerOpenTick((n) => n + 1)}
+        />
+      )}
+
+      <LiveVoiceOverlay
+        open={liveVoiceOpen}
+        onClose={() => setLiveVoiceOpen(false)}
+        lang={lang}
+        residentId={selectedResidentId}
+      />
+
+      <ClinicModal
+        open={clinicOpen}
+        onClose={() => setClinicOpen(false)}
+        lang={lang}
+        onSelectResident={(id) => {
+          setSelectedResidentId(id);
+          noi.nhoCho();
+          kho.doiMan('ai');
+          kho.xem_cach_tinh = false;
+          kho.bao();
+        }}
+      />
+
+      <IntroSplash key={introKey} forceShow={introKey > 0} onDone={handleIntroDone} />
+
       {xepSan && <div className="xep-san" aria-hidden><CauVeThu /></div>}
     </>
   );
@@ -83,13 +146,13 @@ const isEditingOrInDrawer = (target: EventTarget | null): boolean => {
   if (!el) return false;
   if (el.isContentEditable) return true;
   if (el.matches?.('input, select, textarea')) return true;
-  return Boolean(el.closest?.('.ag-drawer, .ag-dock, [contenteditable="true"]'));
+  return Boolean(el.closest?.('.ag-drawer, .ag-dock, .ag-live-voice, .ag-clinic-modal, .ag-pet-wrap, .ag-intro, [contenteditable="true"]'));
 };
 
 // Keyboard shortcuts: Escape ALWAYS triggers emergency stop; arrow keyup ALWAYS releases.
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    kho.dungNgay();
+    if (!document.querySelector('.ag-intro')) kho.dungNgay();
     return;
   }
   if (isEditingOrInDrawer(e.target)) return;

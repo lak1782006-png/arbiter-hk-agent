@@ -67,7 +67,23 @@ const tagTone = (s: string) =>
     : s === 'REWRITTEN' || s === 'REDACTED' || s === 'warn' || s === 'MODERATE' ? 'warn'
       : s === 'BLOCKED' || s === 'SAFE_HALT' || s === 'action' || s === 'HIGH' ? 'bad' : '';
 
-export function AgentCopilotDrawer(): ReactNode {
+export function AgentCopilotDrawer({
+  selectedResidentId,
+  onSelectResident,
+  onOpenLiveVoice,
+  onReplayIntro,
+  petVisible,
+  onTogglePet,
+  externalOpenRequest,
+}: {
+  selectedResidentId?: string;
+  onSelectResident?: (id: string) => void;
+  onOpenLiveVoice?: () => void;
+  onReplayIntro?: () => void;
+  petVisible?: boolean;
+  onTogglePet?: () => void;
+  externalOpenRequest?: number;
+} = {}): ReactNode {
   const k = dungKho();
   const lang = useLang();
   const t = COPY[lang];
@@ -78,8 +94,17 @@ export function AgentCopilotDrawer(): ReactNode {
   const [tab, setTab] = useState<Tab>('copilot');
   const [phase, setPhase] = useState<OperatingPhase>('phase1_shadow');
   const [profiles, setProfiles] = useState<ResidentProfile[]>(() => loadProfiles());
-  const [residentId, setResidentId] = useState('RCHE-N2');
+  const [localResidentId, setLocalResidentId] = useState('RCHE-N2');
+  const residentId = selectedResidentId ?? localResidentId;
+  const setResidentId = (id: string) => {
+    setLocalResidentId(id);
+    onSelectResident?.(id);
+  };
   const [previewPin, setPreviewPin] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (externalOpenRequest && externalOpenRequest > 0) setOpen(true);
+  }, [externalOpenRequest]);
 
   // Provider / Health
   const [health, setHealth] = useState<AgentHealthInfo | null>(null);
@@ -312,9 +337,9 @@ export function AgentCopilotDrawer(): ReactNode {
         <button
           type="button"
           className={`ag-dock-mic ${listeningChat || listeningTriage ? 'listening' : ''}`}
-          aria-label="Speak to ARBITER Agent"
-          title="Voice Copilot"
-          onClick={() => void handleVoiceChat()}
+          aria-label="Open ARBITER Live Voice"
+          title="Live Voice (Gemini Live style)"
+          onClick={() => (onOpenLiveVoice ? onOpenLiveVoice() : void handleVoiceChat())}
         >
           🎤
         </button>
@@ -407,6 +432,23 @@ export function AgentCopilotDrawer(): ReactNode {
               {ttsOn ? '🔊 TTS On' : '🔇 TTS Off'}
             </button>
           </div>
+          {(onTogglePet || onReplayIntro) && (
+            <div className="ag-pop-row">
+              <span className="ag-pop-label">Experience</span>
+              <div style={{ display: 'inline-flex', gap: 5 }}>
+                {onTogglePet && (
+                  <button type="button" className="ag-btn sm" onClick={onTogglePet}>
+                    {petVisible ? 'Pet: On' : 'Pet: Off'}
+                  </button>
+                )}
+                {onReplayIntro && (
+                  <button type="button" className="ag-btn sm" onClick={() => { setShowSettings(false); setOpen(false); onReplayIntro(); }}>
+                    Replay Intro
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           <details style={{ fontSize: 10.6, color: '#6b7280' }}>
             <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Session-RAM API Keys (optional)</summary>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 6 }}>

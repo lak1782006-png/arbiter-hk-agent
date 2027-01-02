@@ -502,8 +502,9 @@ export async function sendAgentChatTurn(params: {
   lang: Lang;
   history: AgentChatMessage[];
   provider: ProviderConfig;
+  voiceMode?: boolean;
 }): Promise<AgentChatMessage> {
-  const { message, k, report, resident, operatingPhase, lang, history, provider } = params;
+  const { message, k, report, resident, operatingPhase, lang, history, provider, voiceMode } = params;
   const scenarios = k.cacLuot().map((l) => ({ ma: l.ma, ten: l.ten, su_that: l.su_that }));
 
   try {
@@ -514,6 +515,7 @@ export async function sendAgentChatTurn(params: {
         message,
         lang,
         operatingPhase,
+        voiceMode: Boolean(voiceMode),
         providerMode: provider.mode,
         runtimeApiKey: provider.runtimeApiKey || undefined,
         runtimeKeys: provider.runtimeKeys || undefined,

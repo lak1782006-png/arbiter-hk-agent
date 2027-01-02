@@ -113,8 +113,11 @@ export function startSpeechRecognition(opts: {
   };
 }
 
-export function speakText(raw: string, lang: Lang): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+export function speakText(raw: string, lang: Lang, onEnd?: () => void): () => void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnd?.();
+    return () => {};
+  }
   try {
     window.speechSynthesis.cancel();
     const cleaned = raw
@@ -123,14 +126,102 @@ export function speakText(raw: string, lang: Lang): void {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 320);
-    if (!cleaned) return;
+    if (!cleaned) {
+      onEnd?.();
+      return () => {};
+    }
     const u = new SpeechSynthesisUtterance(cleaned);
     u.lang = BCP47[lang];
     u.rate = lang === 'zh' ? 1.0 : 1.03;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      onEnd?.();
+    };
+    u.onend = finish;
+    u.onerror = finish;
     window.speechSynthesis.speak(u);
+    return () => {
+      done = true;
+      stopSpeaking();
+    };
   } catch {
-    /* ignore TTS failures */
+    onEnd?.();
+    return () => {};
   }
+}
+
+export function playGeminiTts(
+  text: string,
+  lang: Lang,
+  opts?: { voice?: string; runtimeGeminiKey?: string; onEngine?: (engine: string) => void; onEnd?: () => void },
+): () => void {
+  let cancelled = false;
+  let audio: HTMLAudioElement | null = null;
+  let fallbackStop: (() => void) | null = null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+
+  const finish = () => {
+    clearTimeout(timer);
+    if (!cancelled) opts?.onEnd?.();
+  };
+
+  void fetch('/api/agent/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: controller.signal,
+    body: JSON.stringify({
+      text,
+      lang,
+      voice: opts?.voice || 'Aoede',
+      runtimeGeminiKey: opts?.runtimeGeminiKey || undefined,
+    }),
+  })
+    .then((r) => r.json())
+    .then((data: { ok?: boolean; audioBase64?: string; mimeType?: string; model?: string }) => {
+      clearTimeout(timer);
+      if (cancelled) return;
+      if (data?.ok && data.audioBase64) {
+        opts?.onEngine?.(data.model || 'gemini-tts');
+        const mime = data.mimeType || 'audio/wav';
+        audio = new Audio(`data:${mime};base64,${data.audioBase64}`);
+        audio.onended = finish;
+        audio.onerror = () => {
+          if (cancelled) return;
+          opts?.onEngine?.('browser-speech');
+          fallbackStop = speakText(text, lang, finish);
+        };
+        void audio.play().catch(() => {
+          if (cancelled) return;
+          opts?.onEngine?.('browser-speech');
+          fallbackStop = speakText(text, lang, finish);
+        });
+      } else {
+        opts?.onEngine?.('browser-speech');
+        fallbackStop = speakText(text, lang, finish);
+      }
+    })
+    .catch(() => {
+      clearTimeout(timer);
+      if (cancelled) return;
+      opts?.onEngine?.('browser-speech');
+      fallbackStop = speakText(text, lang, finish);
+    });
+
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+    controller.abort();
+    if (audio) {
+      audio.pause();
+      audio.src = '';
+      audio = null;
+    }
+    fallbackStop?.();
+    stopSpeaking();
+  };
 }
 
 export function stopSpeaking(): void {

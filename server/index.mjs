@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleAgentChat, handleAgentHealth, handleMcpManifest } from './agentCore.mjs';
+import { handleAgentChat, handleAgentHealth, handleAgentTts, handleMcpManifest } from './agentCore.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -78,6 +78,18 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && urlPath === '/api/agent/mcp') {
     sendJson(res, 200, handleMcpManifest());
+    return;
+  }
+
+  if (req.method === 'POST' && urlPath === '/api/agent/tts') {
+    try {
+      const raw = await readBody(req);
+      const payload = raw ? JSON.parse(raw) : {};
+      const result = await handleAgentTts(payload);
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 200, { ok: false, fallback: 'browser_speech', reason: err?.message ?? 'TTS error' });
+    }
     return;
   }
 
