@@ -779,40 +779,48 @@ export async function handleAgentTts(payload) {
   const candidates = [
     process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts',
     'gemini-3.8-flash-tts',
-    'gemini-2.5-flash-preview-tts',
   ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
   let lastErr = '';
   for (const model of candidates) {
     try {
       const interaction = await ai.interactions.create({
         model,
-        input: text,
-        response_modalities: ['audio'],
+        input: [{
+          type: 'user_input',
+          content: [{
+            type: 'text',
+            text,
+            annotations: [{ type: 'speech_metadata', style: 'calm, warm, concise clinical assistant' }],
+          }],
+        }],
+        response_format: { type: 'audio' },
         generation_config: {
           speech_config: [{ voice, language: langCode }],
         },
       });
-      let audioBlock = null;
-      const steps = Array.isArray(interaction.steps) ? interaction.steps : [];
-      for (const st of steps) {
-        if (st.type === 'model_output' && Array.isArray(st.content)) {
-          for (const c of st.content) {
-            if (c.type === 'audio' && (c.data || c.audio_base64 || c.bytes)) {
-              audioBlock = c;
-              break;
+      let rawData = interaction.output_audio?.data || null;
+      let mimeRaw = String(interaction.output_audio?.mime_type || 'audio/wav').toLowerCase();
+      if (!rawData) {
+        const steps = Array.isArray(interaction.steps) ? interaction.steps : [];
+        for (const st of steps) {
+          if (st.type === 'model_output' && Array.isArray(st.content)) {
+            for (const c of st.content) {
+              if (c.type === 'audio' && (c.data || c.audio_base64 || c.bytes)) {
+                rawData = c.data || c.audio_base64 || c.bytes;
+                mimeRaw = String(c.mime_type || c.mimeType || mimeRaw).toLowerCase();
+                break;
+              }
             }
           }
+          if (rawData) break;
         }
-        if (audioBlock) break;
       }
-      if (!audioBlock) {
+      if (!rawData) {
         lastErr = `${model}: no audio block returned`;
         continue;
       }
-      const rawData = audioBlock.data || audioBlock.audio_base64 || audioBlock.bytes;
-      const mimeRaw = String(audioBlock.mime_type || audioBlock.mimeType || 'audio/wav').toLowerCase();
       if (mimeRaw.includes('pcm') || mimeRaw.includes('l16')) {
         const rateMatch = mimeRaw.match(/rate=(\d+)/);
         const sr = rateMatch ? Number(rateMatch[1]) : 24000;
@@ -820,7 +828,7 @@ export async function handleAgentTts(payload) {
       }
       return { ok: true, audioBase64: rawData, mimeType: mimeRaw || 'audio/wav', model, voice };
     } catch (err) {
-      lastErr = `${model}: ${err?.message || String(err)}`.slice(0, 200);
+      lastErr = `${model}: ${err?.message || String(err)}`.slice(0, 220);
     }
   }
   return { ok: false, fallback: 'browser_speech', reason: lastErr || 'TTS unavailable' };
