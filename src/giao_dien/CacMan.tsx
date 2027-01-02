@@ -234,12 +234,46 @@ function usePin(): { con: number; sac: boolean } | null {
 
 /** Ô nhỏ hiện ở MỌI màn khi đang ghi: pha nào, còn mấy giây, sau đó là gì, và nút dừng. */
 export function OGhi({ k, sang }: { k: Kho; sang: () => void }): ReactNode {
+  const lang = useLang();
   const g = k.ghi, sau = g.sau;
-  if (g.tt === 'xong' && !g.da_tai) return <div className="o-ghi o xong"><span><b>{g.khoi_phuc ? 'Lấy lại được phiên ghi dở' : 'Đã ghi xong, chưa tải file'}</b></span><button onClick={sang}>Mở Record</button></div>;
+  const copy = {
+    en: {
+      recovered: 'Recovered session',
+      finished: 'Recording finished — download CSV',
+      openRec: 'Open Record',
+      openTitle: 'Open Record screen',
+      prepare: (next: string) => `Prepare ${next}`,
+      paused: 'Paused',
+      recording: (next: string) => (next ? `Recording · next ${next}` : 'Recording · final phase'),
+      stop: 'Stop',
+    },
+    zh: {
+      recovered: '已恢復未完成錄製',
+      finished: '錄製完成 — 請下載 CSV',
+      openRec: '開啟錄製頁',
+      openTitle: '開啟錄製畫面',
+      prepare: (next: string) => `準備 ${next}`,
+      paused: '已暫停',
+      recording: (next: string) => (next ? `錄製中 · 接著 ${next}` : '錄製中 · 最後階段'),
+      stop: '停止',
+    },
+    vi: {
+      recovered: 'Lấy lại được phiên ghi dở',
+      finished: 'Đã ghi xong, chưa tải file',
+      openRec: 'Mở Record',
+      openTitle: 'Mở màn Record',
+      prepare: (next: string) => `Chuẩn bị ${next}`,
+      paused: 'Đang tạm nghỉ',
+      recording: (next: string) => (next ? `Đang ghi, sau đó ${next}` : 'Đang ghi, pha cuối'),
+      stop: 'Dừng ghi',
+    },
+  }[lang];
+  if (g.tt === 'xong' && !g.da_tai) return <div className="o-ghi o xong"><span><b>{g.khoi_phuc ? copy.recovered : copy.finished}</b></span><button onClick={sang}>{copy.openRec}</button></div>;
   if (g.tt !== 'chay' && g.tt !== 'nghi') return null;
+  const nextLabel = sau ? soPha(sau) : '';
   return <div className={'o-ghi o' + (g.tt === 'nghi' ? ' nghi' : '')} role="status">
-    <button className="mo-ghi" title="Mở màn Record" onClick={sang}><b>{g.pha.loai === 'chuan_bi' ? `Chuẩn bị ${sau ? soPha(sau) : ''}` : `${soPha(g.pha)} ${g.pha.ngan}`}</b><small>{g.tt === 'nghi' ? 'Đang tạm nghỉ' : `Đang ghi, ${sau ? `sau đó ${soPha(sau)}` : 'pha cuối'}`}</small></button>
-    <strong data-so="con_giay" /><button className="dung-ngay" onClick={() => k.dungGhi()}>Dừng ghi</button><i data-thanh="pha" />
+    <button className="mo-ghi" title={copy.openTitle} onClick={sang}><b>{g.pha.loai === 'chuan_bi' ? copy.prepare(nextLabel) : `${soPha(g.pha)} ${g.pha.ngan}`}</b><small>{g.tt === 'nghi' ? copy.paused : copy.recording(nextLabel)}</small></button>
+    <strong data-so="con_giay" /><button className="dung-ngay" onClick={() => k.dungGhi()}>{copy.stop}</button><i data-thanh="pha" />
   </div>;
 }
 

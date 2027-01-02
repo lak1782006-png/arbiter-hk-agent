@@ -17,7 +17,9 @@ canvas[data-song] { display: block; }
 
 /* ===== Nút dừng và ô báo đang ghi: màn nào cũng giống nhau ===== */
 .lop button.dung-ngay.dung-ngay.dung-ngay { background: var(--bao); color: #fff; font-weight: 600; padding: .42em 1em; text-align: center; border: 0; } .lop button.dung-ngay.dung-ngay.dung-ngay:not(:disabled):hover { background: #b92c0a; }
-.o-ghi { right: calc(var(--u)*5); top: calc(var(--u)*1.5); display: flex; align-items: center; gap: calc(var(--u)*.9); background: var(--muc); color: #fff; padding: calc(var(--u)*.5) calc(var(--u)*.55) calc(var(--u)*.7) calc(var(--u)*.9); font-size: calc(var(--u)*1.12); line-height: 1.25; z-index: 6; }
+.o-ghi { right: calc(var(--u)*5); top: calc(var(--u)*5.5); display: flex; align-items: center; gap: calc(var(--u)*.9); background: var(--muc); color: #fff; padding: calc(var(--u)*.5) calc(var(--u)*.55) calc(var(--u)*.7) calc(var(--u)*.9); font-size: calc(var(--u)*1.12); line-height: 1.25; z-index: 6; }
+.lop[data-kieu="1"][data-man="live"] .o-ghi ~ .so,
+.lop[data-kieu="1"][data-man="cachtinh"] .o-ghi ~ .muc-dien { top: calc(var(--u)*11.2); }
 .o-ghi b { font-weight: 600; white-space: nowrap; } .o-ghi small { display: block; font-size: .86em; color: #c3cacd; white-space: nowrap; } .o-ghi strong { font-size: calc(var(--u)*1.55); font-weight: 600; white-space: nowrap; min-width: 3.6em; text-align: right; } .o-ghi button { white-space: nowrap; } .o-ghi.xong button { text-decoration: underline; text-underline-offset: .2em; } .o-ghi .mo-ghi:hover b { text-decoration: underline; text-underline-offset: .2em; }
 .o-ghi > i { position: absolute; left: 0; bottom: 0; height: calc(var(--u)*.26); width: 0; background: #fff; } .o-ghi.nghi { background: #5a6368; } .o-ghi.xong { padding-right: calc(var(--u)*1.1); padding-bottom: calc(var(--u)*.55); }
 
